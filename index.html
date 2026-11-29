@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <!-- 文字化けしないように文字コードを指定 -->
+  <meta charset="UTF-8">
+  <!-- スマホでも見やすくする設定 -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>マイボード</title>
+  <!-- 見た目のルールを書いたファイルを読み込む -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- 画面上部のタイトル -->
+  <header class="header">
+    <h1>マイボード</h1>
+  </header>
+
+  <!-- ボード全体。この中にリスト（列）が横に並ぶ -->
+  <main class="board" id="board">
+
+    <!-- ===== リスト1 ===== -->
+    <section class="list">
+      <h2 class="list-title">やること</h2>
+      <div class="cards">
+        <div class="card">買い物に行く</div>
+        <div class="card">レポートを書く</div>
+      </div>
+      <button class="add-card">＋ カードを追加</button>
+    </section>
+
+    <!-- ===== リスト2 ===== -->
+    <section class="list">
+      <h2 class="list-title">作業中</h2>
+      <div class="cards">
+        <div class="card">アプリを作る</div>
+      </div>
+      <button class="add-card">＋ カードを追加</button>
+    </section>
+
+    <!-- ===== リスト3 ===== -->
+    <section class="list">
+      <h2 class="list-title">完了</h2>
+      <div class="cards">
+        <div class="card">計画を立てる</div>
+      </div>
+      <button class="add-card">＋ カードを追加</button>
+    </section>
+
+    <!-- 新しいリストを追加するボタン -->
+    <button class="add-list">＋ リストを追加</button>
+  </main>
+</body>
+</html>

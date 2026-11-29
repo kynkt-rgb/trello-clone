@@ -1,0 +1,102 @@
+/* ===== 全体の基本設定 ===== */
+* {
+  /* 幅の計算に余白や枠線を含める（レイアウトが崩れにくくなる） */
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  background: #0079bf; /* トレロっぽい青い背景 */
+  min-height: 100vh;   /* 画面の高さいっぱいに広げる */
+}
+
+/* ===== ヘッダー（上のタイトル部分） ===== */
+.header {
+  padding: 12px 20px;
+  background: rgba(0, 0, 0, 0.2); /* 半透明の黒で少し暗く */
+  color: white;
+}
+
+.header h1 {
+  margin: 0;
+  font-size: 20px;
+}
+
+/* ===== ボード（リストを横に並べる場所） ===== */
+.board {
+  display: flex;          /* 中身を横一列に並べる */
+  align-items: flex-start; /* 各リストの高さをそろえず、上詰めにする */
+  gap: 12px;              /* リスト同士のすき間 */
+  padding: 20px;
+  overflow-x: auto;       /* リストが多いと横スクロールできる */
+}
+
+/* ===== リスト（1つの列） ===== */
+.list {
+  background: #ebecf0; /* 薄いグレー */
+  border-radius: 8px;  /* 角を丸く */
+  width: 272px;
+  flex-shrink: 0;      /* 画面が狭くてもリストを縮めない */
+  padding: 8px;
+}
+
+.list-title {
+  font-size: 15px;
+  margin: 4px 8px 8px;
+}
+
+/* ===== カード ===== */
+.cards {
+  display: flex;
+  flex-direction: column; /* カードは縦に並べる */
+  gap: 8px;
+  min-height: 8px; /* カードが0枚でもドロップ先として残す */
+}
+
+.card {
+  background: white;
+  border-radius: 6px;
+  padding: 8px 10px;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.2); /* 少し浮いて見える影 */
+  cursor: pointer;
+}
+
+.card:hover {
+  background: #f4f5f7; /* マウスを乗せると少し色が変わる */
+}
+
+/* ===== ボタン ===== */
+.add-card {
+  width: 100%;
+  margin-top: 8px;
+  padding: 8px;
+  border: none;
+  background: transparent;
+  color: #5e6c84;
+  text-align: left;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.add-card:hover {
+  background: #dcdfe4;
+}
+
+.add-list {
+  width: 272px;
+  flex-shrink: 0;
+  padding: 12px;
+  border: none;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.25);
+  color: white;
+  text-align: left;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.add-list:hover {
+  background: rgba(255, 255, 255, 0.35);
+}
