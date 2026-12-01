@@ -28,6 +28,38 @@
     </div>
   </dialog>
 
+  <!-- DL-02 カードの編集ダイアログ -->
+  <dialog class="card-dialog" id="card-dialog">
+    <form id="card-form">
+      <h2 class="dialog-title">カードの編集</h2>
+
+      <label class="field">
+        <span>内容</span>
+        <input type="text" name="text" required>
+      </label>
+
+      <label class="field">
+        <span>優先順位</span>
+        <select name="priority">
+          <option value="">なし</option>
+          <option value="high">高</option>
+          <option value="medium">中</option>
+          <option value="low">低</option>
+        </select>
+      </label>
+
+      <label class="field">
+        <span>期限</span>
+        <input type="date" name="due">
+      </label>
+
+      <div class="dialog-buttons">
+        <button type="button" class="btn-secondary" id="card-cancel">キャンセル</button>
+        <button type="submit" class="btn-primary">保存</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- 動きを書いたファイルを読み込む（HTMLを読み終わってから実行） -->
   <script src="script.js" defer></script>
 </body>
