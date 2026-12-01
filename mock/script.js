@@ -96,10 +96,7 @@ function renderList(list) {
   if (openForm && openForm.type === 'rename' && openForm.listId === list.id) {
     header.appendChild(renderTitleInput(list));
   } else {
-    const title = el('h2', 'list-title', list.name);
-    title.title = 'クリックで名前を変更';
-    title.addEventListener('click', () => openFormAndRender({ type: 'rename', listId: list.id }));
-    header.appendChild(title);
+    header.appendChild(renderTitle(list));
   }
   const deleteBtn = el('button', 'delete-btn', '×');
   deleteBtn.title = 'リストを削除';
@@ -193,6 +190,14 @@ function renderAddForm({ className, placeholder, onSubmit }) {
   return form;
 }
 
+// リストのタイトル（クリックで名前の編集を始める）
+function renderTitle(list) {
+  const title = el('h2', 'list-title', list.name);
+  title.title = 'クリックで名前を変更';
+  title.addEventListener('click', () => openFormAndRender({ type: 'rename', listId: list.id }));
+  return title;
+}
+
 // リスト名を書き換える入力欄
 function renderTitleInput(list) {
   const input = el('input', 'list-title-input');
@@ -208,7 +213,12 @@ function renderTitleInput(list) {
     done = true;
     const name = input.value.trim();
     if (save && name !== '') list.name = name; // 空なら元の名前のまま
-    closeFormAndRender();
+    openForm = null;
+
+    // ボード全体は描き直さず、入力欄だけをタイトルに戻す。
+    // 全体を描き直すと、外をクリックしたときに押したボタンが作り直されて
+    // そのクリックが届かなくなるため。
+    if (input.isConnected) input.replaceWith(renderTitle(list));
   }
 
   input.addEventListener('keydown', (event) => {
