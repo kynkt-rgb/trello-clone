@@ -1,0 +1,23 @@
+# 開発用の PostgreSQL。リポジトリ直下で `docker compose up -d` を実行すると起動する。
+# 接続情報は直下の .env から読む（.env.example をコピーして作る）。
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?.env に POSTGRES_DB を設定してください}
+      POSTGRES_USER: ${POSTGRES_USER:?.env に POSTGRES_USER を設定してください}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?.env に POSTGRES_PASSWORD を設定してください}
+    ports:
+      # パソコン側のポート。5432 がほかの PostgreSQL で使われているときは .env の DB_PORT で変える
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      # PostgreSQL 18 のイメージは /var/lib/postgresql の下にデータを置く
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  db-data:
