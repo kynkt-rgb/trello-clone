@@ -1,6 +1,19 @@
 spring:
   application:
     name: trello
+  config:
+    # リポジトリ直下の .env（POSTGRES_DB など）を読み込む。
+    # bootRun は backend/ で動くので ../.env。環境変数を設定した場合はそちらが優先される。
+    import: optional:file:../.env[.properties]
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${POSTGRES_DB}
+    username: ${POSTGRES_USER}
+    password: ${POSTGRES_PASSWORD}
+  jpa:
+    hibernate:
+      # テーブルは Flyway の SQL ファイルだけで作る。Hibernate は形が合っているかの確認のみ
+      ddl-auto: validate
+    open-in-view: false
 
 server:
   port: 8080

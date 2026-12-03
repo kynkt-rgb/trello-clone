@@ -1,10 +1,12 @@
 # backend
 
 Trello クローンのバックエンド（Spring Boot 4 / Java 25 / Gradle）です。
+データは PostgreSQL 18 に保存します。PostgreSQL は Docker Compose で起動します。
 
 ## 必要なもの
 
 - JDK 25（例: `brew install openjdk@25`）
+- Docker（Docker Desktop など。起動しておく）
 
 `JAVA_HOME` が JDK 25 を指していない場合は、先に設定します。
 
@@ -12,12 +14,32 @@ Trello クローンのバックエンド（Spring Boot 4 / Java 25 / Gradle）�
 export JAVA_HOME=$(brew --prefix openjdk@25)/libexec/openjdk.jdk/Contents/Home
 ```
 
-## 起動
+## データベースの準備（初回だけ）
+
+リポジトリ直下で、接続情報のファイル `.env` を作ります。`.env` は Git に入りません。
 
 ```sh
-cd backend
-./gradlew bootRun
+cp .env.example .env
+# .env を開いて POSTGRES_PASSWORD を自分で決めた値に変える
 ```
+
+パソコンにほかの PostgreSQL（Homebrew など）が入っていて 5432 番ポートを使っている場合は、
+`.env` の `DB_PORT` を `5433` などに変えます。Docker 側とバックエンド側の両方がこの値を使います。
+
+## 起動
+
+1. PostgreSQL を起動する（リポジトリ直下で）
+
+   ```sh
+   docker compose up -d
+   ```
+
+2. バックエンドを起動する
+
+   ```sh
+   cd backend
+   ./gradlew bootRun
+   ```
 
 `http://localhost:8080` で起動します。動作確認:
 
@@ -26,8 +48,24 @@ curl http://localhost:8080/api/health
 # {"status":"ok"}
 ```
 
+起動すると、Flyway が `src/main/resources/db/migration/` の SQL ファイルのうち、まだ実行していないものを実行します。
+初めて起動したときに `lists`・`cards` テーブルと、最初の3つのリスト（やること・作業中・完了）が作られます。
+
+テーブルの中身は psql で見られます（リポジトリ直下で）。
+
+```sh
+docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+# select * from lists order by position;
+```
+
+PostgreSQL を止めるときは `docker compose down` です。
+`docker compose down -v` にするとデータ置き場（ボリューム）も消え、データが全部なくなります。
+
 ## テスト
 
 ```sh
 ./gradlew test
 ```
+
+データベースを使うテストは、Testcontainers がテスト用の PostgreSQL を Docker で一時的に起動して使います。
+そのため Docker が起動している必要があります（`docker compose up` は不要で、開発用のデータには触りません）。
