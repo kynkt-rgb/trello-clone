@@ -59,6 +59,36 @@ docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 ```
 
 PostgreSQL を止めるときは `docker compose down` です。
+
+## テストデータを入れる
+
+API の動作確認用に、リストとカードのテストデータを入れられます（リポジトリ直下で）。
+**開発用 DB にある今のリストとカードはすべて消えて、`backend/dev/seed-test-data.sql` の内容に置き換わります。**
+
+```sh
+docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 --single-transaction -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
+  < backend/dev/seed-test-data.sql
+```
+
+このファイルは Flyway のマイグレーションではないので、サーバーを起動しても自動では入りません。
+
+## API
+
+| 操作 | メソッド・URL |
+|---|---|
+| 起動確認 | `GET /api/health` |
+| ボードを読み込む（すべてのリストとカード） | `GET /api/board` |
+
+返すデータの形は [docs/data.md](../docs/data.md) の「4. API」を参照してください。
+
+```sh
+curl http://localhost:8080/api/board
+# {"lists":[{"id":1,"name":"やること","position":0},...],"cards":[{"id":1,"text":"買い物に行く","listId":1,"position":0,"priority":"low","due":"2026-12-05"},...]}
+```
+
+- リストは `position` の小さい順（左から）に並びます。
+- カードは `listId` ごとに、`position` の小さい順（上から）に並びます。
+- 優先順位・期限を設定していないカードは、`priority`・`due` が `null` になります。
 `docker compose down -v` にするとデータ置き場（ボリューム）も消え、データが全部なくなります。
 
 ## テスト
