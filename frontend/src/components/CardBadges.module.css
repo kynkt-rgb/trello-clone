@@ -1,0 +1,48 @@
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.badge {
+  font-size: 12px;
+  padding: 1px 8px;
+  border-radius: 4px;
+  font-weight: bold;
+}
+
+/* ===== 優先順位 ===== */
+.high {
+  background: #f8d7d4; /* 高：赤 */
+  color: #ae2e24;
+}
+
+.medium {
+  background: #fbefc9; /* 中：黄 */
+  color: #7f5f01;
+}
+
+.low {
+  background: #d3f1e0; /* 低：緑 */
+  color: #216e4e;
+}
+
+/* ===== 期限 ===== */
+.due {
+  background: #e9ebee;
+  color: #44546f;
+}
+
+.normal {
+  font-weight: normal;
+}
+
+.today {
+  background: #fbefc9; /* 今日まで：黄 */
+  color: #7f5f01;
+}
+
+.overdue {
+  background: #c9372c; /* 過ぎている：赤 */
+  color: white;
+}

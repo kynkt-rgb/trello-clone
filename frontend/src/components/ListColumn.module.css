@@ -1,0 +1,19 @@
+.list {
+  background: #ebecf0; /* 薄いグレー */
+  border-radius: 8px; /* 角を丸く */
+  width: 272px;
+  flex-shrink: 0; /* 画面が狭くてもリストを縮めない */
+  padding: 8px;
+}
+
+.title {
+  font-size: 15px;
+  margin: 4px 6px 8px;
+  word-break: break-word; /* 長い名前も折り返す */
+}
+
+.cards {
+  display: flex;
+  flex-direction: column; /* カードは縦に並べる */
+  gap: 8px;
+}

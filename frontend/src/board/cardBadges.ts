@@ -1,0 +1,42 @@
+import type { Priority } from '../types'
+
+/** 優先順位の表示名（docs/screens.md 2-2 No.12） */
+export const PRIORITY_LABELS: Record<Priority, string> = {
+  high: '高',
+  medium: '中',
+  low: '低',
+}
+
+/** 期限の状態。normal：まだ先 / today：今日まで / overdue：過ぎている */
+export type DueStatus = 'normal' | 'today' | 'overdue'
+
+/**
+ * 日付を "2026-12-10" の形の文字にする（パソコンの時刻で数える）。
+ * new Date("2026-12-10") は UTC の 0 時として扱われ、日本時間だと日付がずれることがあるので、
+ * 期限は文字のまま比べ、今日の日付のほうをこの形にそろえる。
+ */
+export function toDateString(date: Date): string {
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, '0')
+  const d = String(date.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+/**
+ * 期限の状態を調べる。
+ * "YYYY-MM-DD" の形どうしなら、文字の大小がそのまま日付の前後になる。
+ */
+export function getDueStatus(due: string, today: string): DueStatus {
+  if (due < today) return 'overdue'
+  if (due === today) return 'today'
+  return 'normal'
+}
+
+/** 期限の印の文字。例：「期限 12/10」「期限 12/5（今日）」「期限 12/3（過ぎています）」 */
+export function formatDueLabel(due: string, status: DueStatus): string {
+  const [, m, d] = due.split('-')
+  const base = `期限 ${Number(m)}/${Number(d)}`
+  if (status === 'overdue') return `${base}（過ぎています）`
+  if (status === 'today') return `${base}（今日）`
+  return base
+}
