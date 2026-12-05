@@ -1,0 +1,12 @@
+/* ===== 全体の基本設定（見た目は mock/style.css に合わせる） ===== */
+* {
+  /* 幅の計算に余白や枠線を含める（レイアウトが崩れにくくなる） */
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+  background: #0079bf; /* トレロっぽい青い背景 */
+  min-height: 100vh; /* 画面の高さいっぱいに広げる */
+}
