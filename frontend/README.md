@@ -5,7 +5,7 @@ Trello クローンのフロントエンド（React / TypeScript / Vite）です
 
 ## 必要なもの
 
-- Node.js（v24 以上。例: `brew install node`）
+- Node.js 22（22.12 以上）・24・26 のどれか（例: `brew install node`）。Vite と Vitest が動くバージョン
 - バックエンドが起動していること（起動のしかたは [backend/README.md](../backend/README.md)）
 
 ## 準備（初回だけ）

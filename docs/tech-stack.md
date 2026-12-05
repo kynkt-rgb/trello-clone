@@ -15,54 +15,67 @@ flowchart LR
 
 | 部分 | 使う技術 | 役割 |
 |---|---|---|
-| フロントエンド | React | 画面の表示と操作（カードの追加・移動など） |
-| バックエンド | Java ＋ Spring Boot | API を用意し、データのチェックや保存をする |
-| データベース | PostgreSQL | リストとカードのデータを保存する |
+| フロントエンド | React 19 | 画面の表示と操作（カードの追加・移動など） |
+| バックエンド | Java 25 ＋ Spring Boot 4 | API を用意し、データのチェックや保存をする |
+| データベース | PostgreSQL 18 | リストとカードのデータを保存する |
 
 Next.js は今回は使いません。
 
 ## 2. バックエンド
 
-| 技術 | 役割 |
-|---|---|
-| Java 25（LTS） | プログラミング言語。LTS は長くサポートされる版のこと |
-| Spring Boot 4 | Web アプリを作るためのフレームワーク |
-| Gradle | ビルド（コンパイル・テスト・起動）と、ライブラリの管理 |
-| Spring Web | API（`/api/lists` など）を作る |
-| Spring Data JPA | Java のクラスとデータベースの表をつなぎ、SQL を書く量を減らす |
-| Bean Validation | 送られてきたデータのチェック（文字が空でないか、長すぎないか など） |
-| Flyway | データベースの表の作成・変更を、SQL ファイルで順番に管理する |
-| JUnit 5 ＋ Spring Boot Test | テスト |
+| 技術 | バージョン | 役割 |
+|---|---|---|
+| Java（JDK） | 25（LTS） | プログラミング言語。LTS は長くサポートされる版のこと |
+| Spring Boot | 4.2.0 | Web アプリを作るためのフレームワーク |
+| Gradle | 9.9.3（Gradle Wrapper） | ビルド（コンパイル・テスト・起動）と、ライブラリの管理 |
+| Spring Web MVC | 7.1.0 | API（`/api/lists` など）を作る |
+| Spring Data JPA（Hibernate） | 4.2.0（Hibernate 7.4） | Java のクラスとデータベースの表をつなぎ、SQL を書く量を減らす |
+| Bean Validation（Hibernate Validator） | 9.1 | 送られてきたデータのチェック（文字が空でないか、長すぎないか など） |
+| Flyway | 12.11 | データベースの表の作成・変更を、SQL ファイルで順番に管理する |
+| PostgreSQL JDBC ドライバー | 42.7 | Java から PostgreSQL につなぐ |
+| JUnit ＋ Spring Boot Test | JUnit 6.1 | テスト |
+| Testcontainers | 2.0 | テストのときだけ、Docker でテスト用の PostgreSQL を起動する |
+
+- Spring Boot と Gradle のバージョンは `backend/build.gradle`・`backend/gradle/wrapper/gradle-wrapper.properties` で決めています。
+- Spring Web MVC から Testcontainers までは、Spring Boot 4.2.0 がまとめて決めるバージョンです（自分では書いていません）。Spring Boot を上げると一緒に変わります。
+- Java は `build.gradle` の toolchain で 25 を指定しています。ふだん使う `java` コマンドが別のバージョンでも、Gradle は JDK 25 でビルドします。
 
 ## 3. フロントエンド
 
-| 技術 | 役割 |
-|---|---|
-| React | 画面を部品（コンポーネント）に分けて作るライブラリ |
-| TypeScript | 型のついた JavaScript。書き間違いを実行前に見つけやすい |
-| Vite | 開発用サーバーとビルド（公開用ファイルを作る）ツール |
-| dnd-kit | カードやリストのドラッグ＆ドロップ |
-| fetch（ブラウザの標準機能） | バックエンドの API を呼ぶ |
-| CSS Modules | 見た目。部品ごとに CSS ファイルを分け、名前がぶつからないようにする |
-| ESLint ＋ Prettier | コードの書き方のチェックと整形 |
-| Vitest ＋ React Testing Library | テスト |
+| 技術 | バージョン | 役割 |
+|---|---|---|
+| Node.js ＋ npm | 26.13 ＋ 11.20（開発で使っているもの） | Vite やテストを動かす。ライブラリの管理 |
+| React | 19.3 | 画面を部品（コンポーネント）に分けて作るライブラリ |
+| TypeScript | 6.0 | 型のついた JavaScript。書き間違いを実行前に見つけやすい |
+| Vite | 8.4 | 開発用サーバーとビルド（公開用ファイルを作る）ツール |
+| dnd-kit | まだ入れていない | カードやリストのドラッグ＆ドロップ。カードの移動を作るときに入れる |
+| fetch（ブラウザの標準機能） | ― | バックエンドの API を呼ぶ |
+| CSS Modules | ―（Vite の標準機能） | 見た目。部品ごとに CSS ファイルを分け、名前がぶつからないようにする |
+| ESLint ＋ Prettier | ESLint 10.16（typescript-eslint 8.74）＋ Prettier 3.10 | コードの書き方のチェックと整形 |
+| Vitest ＋ React Testing Library | Vitest 5.1 ＋ React Testing Library 16.3 | テスト。ブラウザの代わりに jsdom 31 で画面を描画する |
+
+- バージョンは `frontend/package.json` に書いてあり、実際に入る細かいバージョンは `frontend/package-lock.json` で固定しています。
+- **TypeScript は 7.0 ではなく 6.0 を使います。** Vite のひな型は TypeScript 7.0 と oxlint を使いますが、ESLint で TypeScript を扱う `typescript-eslint` が 6.0 までしか対応していないためです。`typescript-eslint` が 7.0 に対応したら上げます。
 
 ## 4. データベース
 
-| 技術 | 役割 |
-|---|---|
-| PostgreSQL 18 | データベース |
-| Docker Compose | 自分のパソコンで PostgreSQL を1つのコマンドで起動する |
+| 技術 | バージョン | 役割 |
+|---|---|---|
+| PostgreSQL | 18（Docker イメージ `postgres:18`） | データベース |
+| Docker ＋ Docker Compose | 開発では Docker 29.9 ＋ Compose 5.6 を使用 | 自分のパソコンで PostgreSQL を1つのコマンドで起動する |
+
+- `postgres:18` は 18 系の最新版を使うという意味です（2026-12-05 時点では 18.7）。
 
 ## 5. 開発中の動かし方
 
 | 動かすもの | 場所 | コマンドの例 |
 |---|---|---|
-| PostgreSQL | `localhost:5432` | `docker compose up -d` |
+| PostgreSQL | `localhost:5432`（`.env` の `DB_PORT` で変えられる） | `docker compose up -d` |
 | バックエンド | `localhost:8080` | `./gradlew bootRun` |
 | フロントエンド | `localhost:5173` | `npm run dev` |
 
 - フロントエンドから `/api/...` へのアクセスは、Vite の設定（proxy）でバックエンドへ転送します。こうすると、画面とサーバーの場所（ポート）が違っても、CORS の設定をしなくて済みます。
+- ポートは決めたものだけを使います。ほかのアプリと重なったときの決まりは [CLAUDE.md](../CLAUDE.md) の「開発サーバーのポート」を参照してください。
 
 ## 6. フォルダの分け方
 
@@ -74,4 +87,4 @@ Next.js は今回は使いません。
 | `docs/` | 要件定義書・設計書などのドキュメント |
 | `mock/` | 画面モック |
 
-※ バージョンは、実装を始めるときに最新の安定版を確認して決めます。
+※ バージョンは、それぞれの環境を作ったとき（2026-12-04〜05）の最新の安定版を確認して決めました。上げるときは、このドキュメントも一緒に直します。
