@@ -1,0 +1,38 @@
+/* 読み込み中などのメッセージ（青い背景の上に白い文字で出す） */
+.message {
+  margin: 20px;
+  color: white;
+}
+
+/* 読み込みに失敗したときの表示 */
+.error {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 20px;
+  padding: 12px 16px;
+  max-width: 640px;
+  border-radius: 8px;
+  background: #ffeceb;
+  color: #ae2e24;
+}
+
+.errorText {
+  flex: 1;
+  margin: 0;
+}
+
+.reloadButton {
+  flex-shrink: 0;
+  padding: 6px 12px;
+  border: none;
+  border-radius: 4px;
+  background: #0079bf;
+  color: white;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.reloadButton:hover {
+  background: #026aa7;
+}

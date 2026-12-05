@@ -1,0 +1,7 @@
+.board {
+  display: flex; /* リストを横一列に並べる */
+  align-items: flex-start; /* 各リストの高さをそろえず、上詰めにする */
+  gap: 12px; /* リスト同士のすき間 */
+  padding: 20px;
+  overflow-x: auto; /* リストが多いと横スクロールできる */
+}
