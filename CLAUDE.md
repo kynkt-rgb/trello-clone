@@ -40,6 +40,24 @@
 - 本文の先頭に `Closes #<Issue番号>` を書き、Issue と紐付ける（`.github/pull_request_template.md` の形）
 - **PR のマージはユーザーが行う。Claude はマージしない**
 
+## 開発サーバーのポート
+
+### 1. 決められたポートで起動する
+| 動かすもの | ポート | 決めている場所 |
+|---|---|---|
+| PostgreSQL（Docker） | `.env` の `DB_PORT`（書いていなければ 5432） | `compose.yaml`・`backend/src/main/resources/application.yml` |
+| バックエンド（Spring Boot） | 8080 | `application.yml` |
+| フロントエンド（Vite） | 5173 | `frontend/vite.config.ts`（`strictPort: true`） |
+
+- 別のポートにずらして起動しない（`--port` を変える、Vite に空いているポートを選ばせる、などはしない）。フロントエンドの proxy やブラウザの URL がずれるため
+- 起動は `/dev-servers` スキル（`.claude/skills/dev-servers/SKILL.md`）の手順で行う
+
+### 2. ポートが競合したら
+起動する前に `lsof -nP -iTCP:<ポート> -sTCP:LISTEN` で、そのポートを使っているプロセスを調べる。
+- **このプロジェクトのサーバー**（このリポジトリの Vite・`gradlew bootRun` の Java・`trello-clone` の DB コンテナ）なら、止めてから決められたポートで起動し直す
+- **それ以外のアプリ**なら止めずに、何が使っているかをユーザーに伝えて、どうするか確認する
+- PostgreSQL のポートを変えたいときは、ユーザーの了解を得てから `.env` の `DB_PORT` を変える（コードや設定ファイルのポートは変えない）
+
 ## 作業の流れ（コマンド例）
 
 ```sh

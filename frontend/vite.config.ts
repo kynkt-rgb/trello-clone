@@ -7,6 +7,8 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
+    // 5173 が使われていたら、5174 などにずらさずエラーで止める（CLAUDE.md「開発サーバーのポート」）
+    strictPort: true,
     // /api/... へのアクセスをバックエンド（Spring Boot）へ転送する。
     // 画面と API が同じ場所（5173）に見えるので、CORS の設定がいらない（docs/tech-stack.md 5 章）
     proxy: {
