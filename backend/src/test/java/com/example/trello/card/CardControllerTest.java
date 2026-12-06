@@ -1,0 +1,181 @@
+package com.example.trello.card;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.nullValue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.jdbc.Sql;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.example.trello.TestcontainersConfiguration;
+
+/**
+ * {@code POST /api/lists/{listId}/cards} が、カードをデータベースに保存し、設計どおりの形で返すことを確かめる。
+ * テストごとにトランザクションを取り消すので、テストで入れたデータは残らない。
+ * テストデータ（dev/seed-test-data.sql）では、リスト 1「やること」にカードが 3 枚、リスト 3「完了」に 1 枚入っている。
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration.class)
+@Transactional
+@Sql(scripts = "file:dev/seed-test-data.sql")
+class CardControllerTest {
+
+	@Autowired
+	private MockMvc mockMvc;
+
+	@Autowired
+	private JdbcTemplate jdbc;
+
+	@Test
+	void createsCardWithAllFieldsAtBottomOfList() throws Exception {
+		postCard(1, """
+				{ "text": "牛乳を買う", "description": "低脂肪のもの", "priority": "high", "due": "2026-12-24" }
+				""")
+			.andExpect(status().isCreated())
+			.andExpect(jsonPath("$.id").isNumber())
+			.andExpect(jsonPath("$.text").value("牛乳を買う"))
+			.andExpect(jsonPath("$.description").value("低脂肪のもの"))
+			.andExpect(jsonPath("$.listId").value(1))
+			// すでに 3 枚あるので、一番下（position 3）に入る
+			.andExpect(jsonPath("$.position").value(3))
+			.andExpect(jsonPath("$.priority").value("high"))
+			.andExpect(jsonPath("$.due").value("2026-12-24"));
+
+		// データベースに保存されている
+		Map<String, Object> row = jdbc.queryForMap(
+				"SELECT list_id, text, description, position, priority, due::text AS due FROM cards WHERE text = '牛乳を買う'");
+		assertThat(row).containsEntry("list_id", 1L)
+			.containsEntry("description", "低脂肪のもの")
+			.containsEntry("position", 3)
+			.containsEntry("priority", "high")
+			.containsEntry("due", "2026-12-24");
+	}
+
+	@Test
+	void createsCardWithOnlyText() throws Exception {
+		// 前後の空白は取り除く。空白だけの詳細は「設定なし」にする
+		postCard(2, """
+				{ "text": "  洗濯をする  ", "description": "   " }
+				""")
+			.andExpect(status().isCreated())
+			.andExpect(jsonPath("$.text").value("洗濯をする"))
+			.andExpect(jsonPath("$.description").value(nullValue()))
+			.andExpect(jsonPath("$.listId").value(2))
+			.andExpect(jsonPath("$.position").value(2))
+			.andExpect(jsonPath("$.priority").value(nullValue()))
+			.andExpect(jsonPath("$.due").value(nullValue()));
+	}
+
+	@Test
+	void createdCardsAreAddedOneAfterAnother() throws Exception {
+		postCard(3, """
+				{ "text": "1枚目" }
+				""").andExpect(jsonPath("$.position").value(1));
+		postCard(3, """
+				{ "text": "2枚目" }
+				""").andExpect(jsonPath("$.position").value(2));
+
+		assertThat(jdbc.queryForList("SELECT text FROM cards WHERE list_id = 3 ORDER BY position", String.class))
+			.containsExactly("開発環境を用意する", "1枚目", "2枚目");
+	}
+
+	@Test
+	void rejectsBlankText() throws Exception {
+		postCard(1, """
+				{ "text": "   " }
+				""")
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.message").value("タイトルを入力してください"));
+	}
+
+	@Test
+	void rejectsMissingText() throws Exception {
+		postCard(1, "{}")
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.message").value("タイトルを入力してください"));
+	}
+
+	@Test
+	void rejectsTooLongText() throws Exception {
+		postCard(1, "{ \"text\": \"" + "あ".repeat(501) + "\" }")
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.message").value("タイトルは500文字以内で入力してください"));
+	}
+
+	@Test
+	void acceptsTextOf500Characters() throws Exception {
+		postCard(1, "{ \"text\": \"" + "あ".repeat(500) + "\" }").andExpect(status().isCreated());
+	}
+
+	@Test
+	void rejectsTooLongDescription() throws Exception {
+		postCard(1, "{ \"text\": \"タイトル\", \"description\": \"" + "あ".repeat(2001) + "\" }")
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.message").value("詳細は2000文字以内で入力してください"));
+	}
+
+	@Test
+	void rejectsUnknownPriority() throws Exception {
+		postCard(1, """
+				{ "text": "タイトル", "priority": "urgent" }
+				""")
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.message").value("優先順位は high・medium・low のどれかにしてください"));
+	}
+
+	@Test
+	void rejectsInvalidDue() throws Exception {
+		postCard(1, """
+				{ "text": "タイトル", "due": "2026-02-30" }
+				""")
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.message").isString());
+	}
+
+	@Test
+	void rejectsBrokenJson() throws Exception {
+		postCard(1, "{ \"text\": ")
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.message").isString());
+	}
+
+	@Test
+	void returnsNotFoundForUnknownList() throws Exception {
+		postCard(999, """
+				{ "text": "タイトル" }
+				""")
+			.andExpect(status().isNotFound())
+			.andExpect(jsonPath("$.message").value("指定したリストが見つかりません"));
+
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM cards WHERE text = 'タイトル'", Integer.class)).isZero();
+	}
+
+	@Test
+	void returnsBadRequestForNonNumericListId() throws Exception {
+		mockMvc
+			.perform(post("/api/lists/abc/cards").contentType(MediaType.APPLICATION_JSON)
+				.content("{ \"text\": \"タイトル\" }"))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.message").value("URL の id が正しくありません"));
+	}
+
+	private ResultActions postCard(long listId, String json) throws Exception {
+		return mockMvc
+			.perform(post("/api/lists/{listId}/cards", listId).contentType(MediaType.APPLICATION_JSON).content(json));
+	}
+
+}

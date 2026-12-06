@@ -61,10 +61,22 @@ class BoardControllerTest {
 			.andExpect(jsonPath("$.cards[0].position").value(0))
 			.andExpect(jsonPath("$.cards[0].priority").value("low"))
 			.andExpect(jsonPath("$.cards[0].due").value("2026-12-05"))
+			.andExpect(jsonPath("$.cards[0].description").value(nullValue()))
 			// 優先順位・期限がないカードは null で返す
 			.andExpect(jsonPath("$.cards[2].text").value("部屋の掃除"))
 			.andExpect(jsonPath("$.cards[2].priority").value(nullValue()))
 			.andExpect(jsonPath("$.cards[2].due").value(nullValue()));
+	}
+
+	@Test
+	void returnsCardDescription() throws Exception {
+		Long firstListId = jdbc.queryForObject("SELECT id FROM lists WHERE position = 0", Long.class);
+		jdbc.update("INSERT INTO cards (list_id, text, description, position) VALUES (?, '買い物', '牛乳と卵', 0)",
+				firstListId);
+
+		mockMvc.perform(get("/api/board"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.cards[0].description").value("牛乳と卵"));
 	}
 
 	@Test

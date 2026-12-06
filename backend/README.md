@@ -78,17 +78,31 @@ docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 --single-transaction -U
 |---|---|
 | 起動確認 | `GET /api/health` |
 | ボードを読み込む（すべてのリストとカード） | `GET /api/board` |
+| カードを追加する（リストの一番下に作る） | `POST /api/lists/{listId}/cards` |
 
 返すデータの形は [docs/data.md](../docs/data.md) の「4. API」を参照してください。
 
 ```sh
 curl http://localhost:8080/api/board
-# {"lists":[{"id":1,"name":"やること","position":0},...],"cards":[{"id":1,"text":"買い物に行く","listId":1,"position":0,"priority":"low","due":"2026-12-05"},...]}
+# {"lists":[{"id":1,"name":"やること","position":0},...],"cards":[{"id":1,"text":"買い物に行く","description":null,"listId":1,"position":0,"priority":"low","due":"2026-12-05"},...]}
 ```
 
 - リストは `position` の小さい順（左から）に並びます。
 - カードは `listId` ごとに、`position` の小さい順（上から）に並びます。
-- 優先順位・期限を設定していないカードは、`priority`・`due` が `null` になります。
+- 詳細・優先順位・期限を設定していないカードは、`description`・`priority`・`due` が `null` になります。
+
+カードを追加する例（リスト 1 の一番下に作る）:
+
+```sh
+curl -i -X POST http://localhost:8080/api/lists/1/cards \
+  -H 'Content-Type: application/json' \
+  -d '{"text":"牛乳を買う","description":"低脂肪のもの","priority":"high","due":"2026-12-24"}'
+# HTTP/1.1 201
+# {"id":7,"text":"牛乳を買う","description":"低脂肪のもの","listId":1,"position":3,"priority":"high","due":"2026-12-24"}
+```
+
+`text`（タイトル）だけが必須です。`description`・`priority`・`due` は省略するか `null` にすると「設定なし」になります。
+入力がおかしいときは 400、リストがないときは 404 で、`{"message":"..."}` の形で理由を返します。
 `docker compose down -v` にするとデータ置き場（ボリューム）も消え、データが全部なくなります。
 
 ## テスト

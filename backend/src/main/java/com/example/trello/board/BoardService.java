@@ -4,6 +4,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.example.trello.card.CardRepository;
+import com.example.trello.card.CardResponse;
 import com.example.trello.list.BoardListRepository;
 
 @Service
@@ -30,7 +31,7 @@ public class BoardService {
 			.toList();
 		var cards = cardRepository.findAllByOrderByListIdAscPositionAsc()
 			.stream()
-			.map(BoardResponse.CardItem::from)
+			.map(CardResponse::from)
 			.toList();
 		return new BoardResponse(lists, cards);
 	}

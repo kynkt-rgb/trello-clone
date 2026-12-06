@@ -31,6 +31,10 @@ public class Card {
 	@Column(nullable = false)
 	private int position;
 
+	/** 詳細。設定していなければ null。 */
+	@Column(length = 2000)
+	private String description;
+
 	/** 優先順位。"high"・"medium"・"low" のどれか。設定していなければ null。 */
 	@Column(length = 10)
 	private String priority;
@@ -47,6 +51,18 @@ public class Card {
 	protected Card() {
 	}
 
+	/**
+	 * 新しいカードを作る。id・作った日時・最後に変えた日時はデータベースが入れる。
+	 */
+	public Card(Long listId, String text, String description, int position, String priority, LocalDate due) {
+		this.listId = listId;
+		this.text = text;
+		this.description = description;
+		this.position = position;
+		this.priority = priority;
+		this.due = due;
+	}
+
 	public Long getId() {
 		return id;
 	}
@@ -61,6 +77,10 @@ public class Card {
 
 	public int getPosition() {
 		return position;
+	}
+
+	public String getDescription() {
+		return description;
 	}
 
 	public String getPriority() {
