@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { fetchBoard } from './api/board'
+import { createCard } from './api/cards'
 import styles from './App.module.css'
 import { Board } from './components/Board'
 import { Header } from './components/Header'
-import type { Board as BoardData } from './types'
+import { NewCardDialog } from './components/NewCardDialog'
+import type { Board as BoardData, NewCard } from './types'
 
 /** 読み込みの状態。読み込み中・失敗・成功のどれか */
 type LoadState =
@@ -14,11 +16,14 @@ type LoadState =
 /**
  * アプリ全体の入口（SC-01 ボード画面）。
  * 画面を開いたら GET /api/board でリストとカードを読み込み、ボードとして表示する（UC-01 ボードを見る）。
+ * 「＋ 新規」から登録フォームを開き、カードをサーバー（データベース）に保存する（UC-02 カードを追加する）。
  */
 function App() {
   const [state, setState] = useState<LoadState>({ status: 'loading' })
   // 「再読み込み」を押すたびに 1 増やし、読み込みをやり直すきっかけにする
   const [reloadCount, setReloadCount] = useState(0)
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const newButtonRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     // 画面が消えたあと（開発中の StrictMode で 2 回動いたときなど）に届いた結果は使わない
@@ -42,9 +47,38 @@ function App() {
     setReloadCount((count) => count + 1)
   }
 
+  function closeDialog() {
+    setDialogOpen(false)
+    // フォームを閉じたら、フォーカスを「＋ 新規」ボタンに戻す
+    newButtonRef.current?.focus()
+  }
+
+  /**
+   * カードをサーバーに保存し、保存できたらボードに足してフォームを閉じる。
+   * 失敗したときは Error をそのまま投げ、フォームにメッセージを出す（入力した内容は残る）。
+   */
+  async function addCard(listId: number, card: NewCard) {
+    const saved = await createCard(listId, card)
+    // サーバーはリストの一番下に作るので、カードの配列の最後に足せば、そのリストの一番下に出る
+    setState((prev) =>
+      prev.status === 'success'
+        ? { status: 'success', board: { ...prev.board, cards: [...prev.board.cards, saved] } }
+        : prev,
+    )
+    closeDialog()
+  }
+
   return (
     <>
-      <Header />
+      <Header
+        newButtonRef={newButtonRef}
+        // ボードを読み込むまでと、登録先のリストが 1 つもないときは押せない
+        onNewCard={
+          state.status === 'success' && state.board.lists.length > 0
+            ? () => setDialogOpen(true)
+            : undefined
+        }
+      />
       {state.status === 'loading' && <p className={styles.message}>読み込み中…</p>}
       {state.status === 'error' && (
         <div className={styles.error} role="alert">
@@ -55,6 +89,9 @@ function App() {
         </div>
       )}
       {state.status === 'success' && <Board board={state.board} />}
+      {dialogOpen && state.status === 'success' && (
+        <NewCardDialog lists={state.board.lists} onSubmit={addCard} onCancel={closeDialog} />
+      )}
     </>
   )
 }

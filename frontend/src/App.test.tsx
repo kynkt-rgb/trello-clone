@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
-import type { Board } from './types'
+import type { Board, Card } from './types'
 
 // backend/dev/seed-test-data.sql と同じ内容
 const board: Board = {
@@ -12,13 +12,46 @@ const board: Board = {
     { id: 3, name: '完了', position: 2 },
   ],
   cards: [
-    { id: 1, text: '買い物に行く', listId: 1, position: 0, priority: 'low', due: '2026-12-05' },
-    { id: 2, text: 'レポートを書く', listId: 1, position: 1, priority: 'high', due: '2026-12-03' },
-    { id: 3, text: '部屋の掃除', listId: 1, position: 2, priority: null, due: null },
-    { id: 4, text: 'アプリを作る', listId: 2, position: 0, priority: null, due: null },
+    {
+      id: 1,
+      text: '買い物に行く',
+      description: null,
+      listId: 1,
+      position: 0,
+      priority: 'low',
+      due: '2026-12-05',
+    },
+    {
+      id: 2,
+      text: 'レポートを書く',
+      description: null,
+      listId: 1,
+      position: 1,
+      priority: 'high',
+      due: '2026-12-03',
+    },
+    {
+      id: 3,
+      text: '部屋の掃除',
+      description: null,
+      listId: 1,
+      position: 2,
+      priority: null,
+      due: null,
+    },
+    {
+      id: 4,
+      text: 'アプリを作る',
+      description: null,
+      listId: 2,
+      position: 0,
+      priority: null,
+      due: null,
+    },
     {
       id: 5,
       text: 'API の設計を見直す',
+      description: null,
       listId: 2,
       position: 1,
       priority: 'medium',
@@ -116,7 +149,9 @@ describe('App（ボード画面）', () => {
       vi.fn(async () =>
         Response.json({
           lists: [{ id: 1, name: 'やること', position: 0 }],
-          cards: [{ id: 1, text, listId: 1, position: 0, priority: null, due: null }],
+          cards: [
+            { id: 1, text, description: null, listId: 1, position: 0, priority: null, due: null },
+          ],
         }),
       ),
     )
@@ -125,5 +160,210 @@ describe('App（ボード画面）', () => {
 
     expect(await screen.findByText(text)).toBeInTheDocument()
     expect(container.querySelector('img')).toBeNull()
+  })
+
+  it('カードに詳細があれば、タイトルの下に出す', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json({
+          lists: [{ id: 1, name: 'やること', position: 0 }],
+          cards: [
+            {
+              id: 1,
+              text: '買い物に行く',
+              description: '牛乳と卵も買う',
+              listId: 1,
+              position: 0,
+              priority: null,
+              due: null,
+            },
+          ],
+        }),
+      ),
+    )
+
+    render(<App />)
+
+    const card = (await screen.findByText('買い物に行く')).closest('article')!
+    expect(within(card).getByText('牛乳と卵も買う')).toBeInTheDocument()
+  })
+})
+
+describe('App（カードの新規登録）', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  /**
+   * GET /api/board にはボードを、POST /api/lists/{listId}/cards には createResponse を返す fetch の偽物。
+   */
+  function mockApi(createResponse: () => Response) {
+    const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
+      if (input === '/api/board') return Response.json(board)
+      if (init?.method === 'POST') return createResponse()
+      throw new Error(`想定していない呼び出し: ${input}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    return fetchMock
+  }
+
+  function postCalls(fetchMock: ReturnType<typeof mockApi>) {
+    return fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
+  }
+
+  async function openForm() {
+    render(<App />)
+    await screen.findByText('買い物に行く')
+    await userEvent.click(screen.getByRole('button', { name: '＋ 新規' }))
+    return screen.getByRole('dialog', { name: 'カードを登録' })
+  }
+
+  it('ボードを読み込むまでは「＋ 新規」を押せない', async () => {
+    mockApi(() => new Response('', { status: 500 }))
+
+    render(<App />)
+
+    expect(screen.getByRole('button', { name: '＋ 新規' })).toBeDisabled()
+    await screen.findByText('買い物に行く')
+    expect(screen.getByRole('button', { name: '＋ 新規' })).toBeEnabled()
+  })
+
+  it('入力した内容をサーバーに送り、保存されたカードをリストの一番下に出す', async () => {
+    const saved: Card = {
+      id: 7,
+      text: '牛乳を買う',
+      description: '低脂肪のもの',
+      listId: 2,
+      position: 2,
+      priority: 'high',
+      due: '2026-12-24',
+    }
+    const fetchMock = mockApi(() => Response.json(saved, { status: 201 }))
+
+    const dialog = await openForm()
+    // 開いたらタイトル欄にカーソルが入り、リストは一番左が選ばれている
+    expect(within(dialog).getByRole('textbox', { name: 'タイトル（必須）' })).toHaveFocus()
+    expect(within(dialog).getByRole('combobox', { name: 'リスト' })).toHaveValue('1')
+
+    await userEvent.selectOptions(
+      within(dialog).getByRole('combobox', { name: 'リスト' }),
+      '作業中',
+    )
+    await userEvent.type(
+      within(dialog).getByRole('textbox', { name: 'タイトル（必須）' }),
+      ' 牛乳を買う ',
+    )
+    await userEvent.type(within(dialog).getByRole('textbox', { name: '詳細' }), '低脂肪のもの')
+    await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: '優先度' }), '高')
+    await userEvent.type(within(dialog).getByLabelText('期限'), '2026-12-24')
+    await userEvent.click(within(dialog).getByRole('button', { name: '登録' }))
+
+    // 前後の空白を取り除いて送る
+    expect(postCalls(fetchMock)).toEqual([
+      [
+        '/api/lists/2/cards',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            text: '牛乳を買う',
+            description: '低脂肪のもの',
+            priority: 'high',
+            due: '2026-12-24',
+          }),
+        },
+      ],
+    ])
+
+    // フォームが閉じ、「作業中」の一番下にカードが出て、フォーカスは「＋ 新規」に戻る
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    const doing = screen.getByRole('region', { name: '作業中' })
+    const cards = within(doing).getAllByRole('article')
+    expect(cards.map((a) => a.querySelector('p')?.textContent)).toEqual([
+      'アプリを作る',
+      'API の設計を見直す',
+      '牛乳を買う',
+    ])
+    expect(within(cards[2]).getByText('低脂肪のもの')).toBeInTheDocument()
+    expect(within(cards[2]).getByText('高')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '＋ 新規' })).toHaveFocus()
+  })
+
+  it('タイトルだけでも登録でき、ほかの項目は null で送る', async () => {
+    const fetchMock = mockApi(() =>
+      Response.json(
+        {
+          id: 8,
+          text: '散歩',
+          description: null,
+          listId: 1,
+          position: 3,
+          priority: null,
+          due: null,
+        },
+        { status: 201 },
+      ),
+    )
+
+    const dialog = await openForm()
+    await userEvent.type(
+      within(dialog).getByRole('textbox', { name: 'タイトル（必須）' }),
+      '散歩{Enter}',
+    )
+
+    expect(postCalls(fetchMock)[0][1]?.body).toBe(
+      JSON.stringify({ text: '散歩', description: null, priority: null, due: null }),
+    )
+    expect(
+      await within(screen.getByRole('region', { name: 'やること' })).findByText('散歩'),
+    ).toBeInTheDocument()
+  })
+
+  it('タイトルが空（空白だけ）なら送らずに、入力を促すメッセージを出す', async () => {
+    const fetchMock = mockApi(() => new Response('', { status: 500 }))
+
+    const dialog = await openForm()
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'タイトル（必須）' }), '   ')
+    await userEvent.click(within(dialog).getByRole('button', { name: '登録' }))
+
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('タイトルを入力してください')
+    expect(postCalls(fetchMock)).toHaveLength(0)
+  })
+
+  it('保存できなかったら、サーバーのメッセージを出してフォームを開いたままにする', async () => {
+    mockApi(() => Response.json({ message: '指定したリストが見つかりません' }, { status: 404 }))
+
+    const dialog = await openForm()
+    const title = within(dialog).getByRole('textbox', { name: 'タイトル（必須）' })
+    await userEvent.type(title, '牛乳を買う')
+    await userEvent.click(within(dialog).getByRole('button', { name: '登録' }))
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      '指定したリストが見つかりません',
+    )
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(title).toHaveValue('牛乳を買う')
+    expect(within(dialog).getByRole('button', { name: '登録' })).toBeEnabled()
+    expect(screen.queryByText('牛乳を買う', { selector: 'article p' })).not.toBeInTheDocument()
+  })
+
+  it('「キャンセル」か Esc で、何も送らずに閉じる', async () => {
+    const fetchMock = mockApi(() => new Response('', { status: 500 }))
+
+    let dialog = await openForm()
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'タイトル（必須）' }), 'あ')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'キャンセル' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '＋ 新規' })).toHaveFocus()
+
+    await userEvent.click(screen.getByRole('button', { name: '＋ 新規' }))
+    dialog = screen.getByRole('dialog', { name: 'カードを登録' })
+    // 開き直したら、前の入力は残っていない
+    expect(within(dialog).getByRole('textbox', { name: 'タイトル（必須）' })).toHaveValue('')
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    expect(postCalls(fetchMock)).toHaveLength(0)
   })
 })

@@ -9,7 +9,7 @@ const lists: BoardList[] = [
 ]
 
 function card(id: number, listId: number, position: number): Card {
-  return { id, text: `カード${id}`, listId, position, priority: null, due: null }
+  return { id, text: `カード${id}`, description: null, listId, position, priority: null, due: null }
 }
 
 describe('groupCardsByList', () => {

@@ -1,4 +1,8 @@
 .header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   padding: 12px 20px;
   background: rgba(0, 0, 0, 0.2); /* 半透明の黒で少し暗く */
   color: white;
@@ -7,4 +11,24 @@
 .title {
   margin: 0;
   font-size: 20px;
+}
+
+.newButton {
+  padding: 6px 14px;
+  border: none;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.25);
+  color: white;
+  font-size: 14px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.newButton:hover {
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.newButton:disabled {
+  opacity: 0.5;
+  cursor: default;
 }

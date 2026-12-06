@@ -17,7 +17,7 @@ describe('fetchBoard', () => {
     const fetchMock = mockFetch(async () => Response.json(board))
 
     await expect(fetchBoard()).resolves.toEqual(board)
-    expect(fetchMock).toHaveBeenCalledWith('/api/board')
+    expect(fetchMock).toHaveBeenCalledWith('/api/board', undefined)
   })
 
   it('サーバーが { message } を返したら、そのメッセージで失敗する', async () => {
