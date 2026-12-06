@@ -25,7 +25,8 @@ erDiagram
     cards {
         bigint id PK "カードを見分ける番号"
         bigint list_id FK "入っているリストの id"
-        varchar text "文字"
+        varchar text "文字（タイトル）"
+        varchar description "詳細（なしは NULL）"
         integer position "リストの中での並び順"
         varchar priority "優先順位（なしは NULL）"
         date due "期限（なしは NULL）"
@@ -59,7 +60,8 @@ erDiagram
 |---|---|---|---|---|
 | id | BIGINT | 主キー。データベースが自動で番号を振る | カードを見分ける番号 | `1` |
 | list_id | BIGINT | 必須。lists.id を指す外部キー。リストが消えたらカードも消える（ON DELETE CASCADE） | 入っているリストの id | `1` |
-| text | VARCHAR(500) | 必須 | カードの文字 | `買い物に行く` |
+| text | VARCHAR(500) | 必須 | カードの文字（タイトル） | `買い物に行く` |
+| description | VARCHAR(2000) | 設定していなければ NULL | 詳細（長めの説明） | `牛乳と卵も買う` |
 | position | INTEGER | 必須 | リストの中で上から何番目か（0から数える） | `0` |
 | priority | VARCHAR(10) | `high`・`medium`・`low` のどれか（CHECK 制約）。設定していなければ NULL | 優先順位（高・中・低） | `high` |
 | due | DATE | 設定していなければ NULL | 期限 | `2026-12-10` |
@@ -79,6 +81,7 @@ erDiagram
 |---|---|
 | `V1__create_tables.sql` | `lists` と `cards` のテーブル、インデックスを作る |
 | `V2__insert_default_lists.sql` | 最初の3つのリスト（「やること」「作業中」「完了」）を入れる |
+| `V3__add_card_description.sql` | `cards` に `description`（詳細）の列を足す |
 
 - 最初の3つのリストは、データベースを初めて作ったときに1回だけ入ります。リストを全部消しても、自動で作り直すことはありません。
 - テーブルを変えたくなったときは、前のファイルを書き換えずに、`V3__...sql` のように新しいファイルを足します。
@@ -90,13 +93,13 @@ erDiagram
 | 操作 | ユースケース | メソッド・URL | 送るデータ | 返すデータ |
 |---|---|---|---|---|
 | ボードを読み込む | UC-01 | `GET /api/board` | なし | すべてのリストとカード（下の例を参照） |
-| カードを追加 | UC-02 | `POST /api/lists/{listId}/cards` | `{ "text": "..." }` | 作ったカード（201 Created） |
+| カードを追加 | UC-02 | `POST /api/lists/{listId}/cards` | `{ "text": "...", "description": "...", "priority": "high", "due": "2026-12-10" }`（`text` 以外は省略・null 可） | 作ったカード（201 Created） |
 | カードを削除 | UC-03 | `DELETE /api/cards/{id}` | なし | なし（204 No Content） |
 | カードを移動 | UC-04 | `PUT /api/cards/{id}/move` | `{ "listId": 2, "position": 0 }` | 移動元と移動先のリストのカード一覧 |
 | リストを追加 | UC-05 | `POST /api/lists` | `{ "name": "..." }` | 作ったリスト（201 Created） |
 | リスト名を変更 | UC-06 | `PATCH /api/lists/{id}` | `{ "name": "..." }` | 変えたあとのリスト |
 | リストを削除 | UC-07 | `DELETE /api/lists/{id}` | なし | なし（204 No Content） |
-| カードを編集 | UC-08 | `PATCH /api/cards/{id}` | `{ "text": "...", "priority": "high", "due": "2026-12-10" }` | 変えたあとのカード |
+| カードを編集 | UC-08 | `PATCH /api/cards/{id}` | `{ "text": "...", "description": "...", "priority": "high", "due": "2026-12-10" }` | 変えたあとのカード |
 | カードを並び替え | UC-09 | `PUT /api/lists/{listId}/card-order` | `{ "cardIds": [3, 1, 2] }`（並べ終わった順の id） | そのリストのカード一覧 |
 
 **`GET /api/board` が返すデータの例**
@@ -109,11 +112,21 @@ erDiagram
     { "id": 3, "name": "完了",     "position": 2 }
   ],
   "cards": [
-    { "id": 1, "text": "買い物に行く",   "listId": 1, "position": 0, "priority": "low",  "due": "2026-12-05" },
-    { "id": 2, "text": "レポートを書く", "listId": 1, "position": 1, "priority": "high", "due": "2026-12-03" },
-    { "id": 3, "text": "アプリを作る",   "listId": 2, "position": 0, "priority": null,   "due": null }
+    { "id": 1, "text": "買い物に行く",   "description": "牛乳と卵も買う", "listId": 1, "position": 0, "priority": "low",  "due": "2026-12-05" },
+    { "id": 2, "text": "レポートを書く", "description": null,             "listId": 1, "position": 1, "priority": "high", "due": "2026-12-03" },
+    { "id": 3, "text": "アプリを作る",   "description": null,             "listId": 2, "position": 0, "priority": null,   "due": null }
   ]
 }
+```
+
+**`POST /api/lists/{listId}/cards` の例**
+
+```json
+// 送るデータ（text 以外は省略できる）
+{ "text": "牛乳を買う", "description": "低脂肪のもの", "priority": "high", "due": "2026-12-24" }
+
+// 返すデータ（201 Created）
+{ "id": 7, "text": "牛乳を買う", "description": "低脂肪のもの", "listId": 1, "position": 3, "priority": "high", "due": "2026-12-24" }
 ```
 
 **並び替えについて**
@@ -140,7 +153,7 @@ erDiagram
 
 | 操作 | API | データベースの変わり方 |
 |---|---|---|
-| カードを追加 | `POST /api/lists/{listId}/cards` | `cards` に1行足す。`position` はそのリストのカードの数（一番下になる）。`priority` と `due` は NULL |
+| カードを追加 | `POST /api/lists/{listId}/cards` | `cards` に1行足す。`position` はそのリストのカードの数（一番下になる）。同じリストへの追加が同時に来ても `position` がぶつからないよう、先にそのリストの行をロックしてから数える。`description`・`priority`・`due` は送られた値（なければ NULL） |
 | カードを削除 | `DELETE /api/cards/{id}` | `cards` から消し、同じリストの残りのカードの `position` を 0 から振り直す |
 | カードを移動 | `PUT /api/cards/{id}/move` | `list_id` を移動先のリストの id に変え、指定した `position` に入れる。移動元と移動先のリストの `position` を 0 から振り直す（同じリストの中の入れ替えも同じやり方） |
 | カードを編集 | `PATCH /api/cards/{id}` | そのカードの `text`・`priority`・`due` を書き換える |
@@ -159,7 +172,8 @@ erDiagram
 | 項目 | ルール |
 |---|---|
 | リストの名前 | 空、または空白だけは不可。1〜100文字 |
-| カードの文字 | 空、または空白だけは不可。1〜500文字 |
+| カードの文字（タイトル） | 空、または空白だけは不可。1〜500文字。前後の空白は取り除いて保存する |
+| カードの詳細 | 2000文字まで。空、または空白だけなら NULL（設定なし）にする |
 | priority | `"high"`・`"medium"`・`"low"`・`null` のどれか |
 | due | `"年-月-日"`（例：`"2026-12-10"`）の形の正しい日付、または `null` |
 | 移動先の position | 0 以上、移動先のリストのカードの数以下 |

@@ -1,0 +1,33 @@
+package com.example.trello.card;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import jakarta.validation.Valid;
+
+/**
+ * カードを扱う API。
+ */
+@RestController
+@RequestMapping("/api")
+public class CardController {
+
+	private final CardService cardService;
+
+	public CardController(CardService cardService) {
+		this.cardService = cardService;
+	}
+
+	/** カードを新しく作る（UC-02 カードを追加する）。作ったカードを 201 Created で返す。 */
+	@PostMapping("/lists/{listId}/cards")
+	@ResponseStatus(HttpStatus.CREATED)
+	public CardResponse create(@PathVariable Long listId, @Valid @RequestBody CreateCardRequest request) {
+		return cardService.create(listId, request);
+	}
+
+}

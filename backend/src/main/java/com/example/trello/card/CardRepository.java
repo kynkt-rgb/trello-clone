@@ -9,4 +9,7 @@ public interface CardRepository extends JpaRepository<Card, Long> {
 	/** すべてのカードを、リストごと・リストの中の並び順で返す。 */
 	List<Card> findAllByOrderByListIdAscPositionAsc();
 
+	/** そのリストに入っているカードの数。 */
+	int countByListId(Long listId);
+
 }
