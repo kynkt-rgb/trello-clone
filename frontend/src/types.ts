@@ -1,5 +1,5 @@
-// GET /api/board が返すデータの型。
-// 形は docs/data.md の「4. API」と、バックエンドの BoardResponse.java に合わせている。
+// API が送り受けするデータの型。
+// 形は docs/data.md の「4. API」と、バックエンドの BoardResponse.java・CardResponse.java に合わせている。
 
 /** 優先順位。設定していなければ null */
 export type Priority = 'high' | 'medium' | 'low'
@@ -15,7 +15,10 @@ export type BoardList = {
 /** カード1枚分 */
 export type Card = {
   id: number
+  /** タイトル */
   text: string
+  /** 詳細。設定していなければ null */
+  description: string | null
   /** 入っているリストの id */
   listId: number
   /** リストの中で上から何番目か（0 から数える） */
@@ -29,4 +32,13 @@ export type Card = {
 export type Board = {
   lists: BoardList[]
   cards: Card[]
+}
+
+/** カードを新しく作るときに送るデータ（POST /api/lists/{listId}/cards）。text 以外は null で「設定なし」 */
+export type NewCard = {
+  text: string
+  description: string | null
+  priority: Priority | null
+  /** "2026-12-10" の形の文字 */
+  due: string | null
 }

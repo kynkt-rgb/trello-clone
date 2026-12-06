@@ -1,6 +1,6 @@
 .card {
   display: flex;
-  flex-direction: column; /* 1行目：文字、2行目：優先順位と期限 */
+  flex-direction: column; /* 上から：文字、詳細、優先順位と期限 */
   gap: 6px;
   background: white;
   border-radius: 6px;
@@ -11,4 +11,18 @@
 .text {
   margin: 0;
   word-break: break-word; /* 長い文字も折り返す */
+}
+
+/* 詳細。長いときは 3 行で切って「…」にする（全文はカードの編集ダイアログで見る） */
+.description {
+  margin: 0;
+  font-size: 13px;
+  color: #44546f;
+  white-space: pre-wrap; /* 改行をそのまま出す */
+  word-break: break-word;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
 }
