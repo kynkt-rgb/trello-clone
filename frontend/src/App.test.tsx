@@ -657,3 +657,158 @@ describe('App（カードの編集）', () => {
     expect(patchCalls(fetchMock)).toHaveLength(0)
   })
 })
+
+describe('App（詳細ダイアログからカードを別のリストへ移す）', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 5, 10, 0))
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  // 「レポートを書く」（id 2）を「作業中」の一番下へ移したあと、サーバーが返すカード
+  const movedToDoing: Card[] = [
+    { ...board.cards[0], position: 0 },
+    { ...board.cards[2], position: 1 },
+    { ...board.cards[3], position: 0 },
+    { ...board.cards[4], position: 1 },
+    { ...board.cards[1], listId: 2, position: 2 },
+  ]
+
+  /**
+   * GET /api/board にはボードを、PUT /api/cards/{id}/move には moveResponse を、
+   * PATCH /api/cards/{id} には updateResponse を返す fetch の偽物。
+   */
+  function mockApi(moveResponse: () => Response, updateResponse?: () => Response) {
+    const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
+      if (input === '/api/board') return Response.json(board)
+      if (init?.method === 'PUT') return moveResponse()
+      if (init?.method === 'PATCH' && updateResponse) return updateResponse()
+      throw new Error(`想定していない呼び出し: ${input}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    return fetchMock
+  }
+
+  function callsOf(fetchMock: ReturnType<typeof mockApi>, method: string) {
+    return fetchMock.mock.calls.filter(([, init]) => init?.method === method)
+  }
+
+  function titlesIn(listName: string) {
+    return within(screen.getByRole('region', { name: listName }))
+      .getAllByRole('article')
+      .map((a) => a.querySelector('p')?.textContent)
+  }
+
+  async function openDetail(title: string) {
+    render(<App />)
+    await userEvent.click(await screen.findByRole('button', { name: title }))
+    return screen.getByRole('dialog', { name: title })
+  }
+
+  it('今のリスト以外への移動ボタンを出す', async () => {
+    mockApi(() => new Response('', { status: 500 }))
+
+    const dialog = await openDetail('レポートを書く')
+
+    expect(within(dialog).queryByRole('button', { name: 'やることへ' })).not.toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: '作業中へ' })).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: '完了へ' })).toBeInTheDocument()
+  })
+
+  it('移動ボタンを押すと、そのリストの一番下へ移して保存し、ボードとダイアログに反映する', async () => {
+    const fetchMock = mockApi(() => Response.json({ cards: movedToDoing }))
+
+    const dialog = await openDetail('レポートを書く')
+    await userEvent.click(within(dialog).getByRole('button', { name: '作業中へ' }))
+
+    // 一番下 = 「作業中」に今ある 2 枚の次（position 2）
+    expect(callsOf(fetchMock, 'PUT')).toEqual([
+      [
+        '/api/cards/2/move',
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ listId: 2, position: 2 }),
+        },
+      ],
+    ])
+
+    expect(titlesIn('やること')).toEqual(['買い物に行く', '部屋の掃除'])
+    expect(titlesIn('作業中')).toEqual(['アプリを作る', 'API の設計を見直す', 'レポートを書く'])
+
+    // ダイアログは開いたまま、新しいリストを出す。押したボタンは消えるので、フォーカスは「×」へ
+    expect(within(dialog).getByText('リスト').nextElementSibling).toHaveTextContent('作業中')
+    expect(within(dialog).getByRole('button', { name: 'やることへ' })).toBeInTheDocument()
+    expect(within(dialog).queryByRole('button', { name: '作業中へ' })).not.toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: '閉じる' })).toHaveFocus()
+
+    // 閉じたら、移った先のカードにフォーカスを戻す
+    await userEvent.keyboard('{Escape}')
+    expect(screen.getByRole('button', { name: 'レポートを書く' })).toHaveFocus()
+  })
+
+  it('移動できなかったら、メッセージを出してボードはそのままにする', async () => {
+    mockApi(() => Response.json({ message: '指定したリストが見つかりません' }, { status: 404 }))
+
+    const dialog = await openDetail('レポートを書く')
+    await userEvent.click(within(dialog).getByRole('button', { name: '完了へ' }))
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      '指定したリストが見つかりません',
+    )
+    expect(within(dialog).getByText('リスト').nextElementSibling).toHaveTextContent('やること')
+    expect(titlesIn('やること')).toEqual(['買い物に行く', 'レポートを書く', '部屋の掃除'])
+  })
+
+  it('編集でリストを変えて保存すると、内容を保存してからそのリストの一番下へ移す', async () => {
+    const fetchMock = mockApi(
+      () =>
+        Response.json({
+          cards: movedToDoing.map((c) => (c.id === 2 ? { ...c, text: 'レポートを仕上げる' } : c)),
+        }),
+      () => Response.json({ ...board.cards[1], text: 'レポートを仕上げる' }),
+    )
+
+    const dialog = await openDetail('レポートを書く')
+    await userEvent.click(within(dialog).getByRole('button', { name: '編集' }))
+    const list = within(dialog).getByRole('combobox', { name: 'リスト' })
+    // 開いたときは今のリストが選ばれている
+    expect(list).toHaveValue('1')
+    await userEvent.selectOptions(list, '作業中')
+    const title = within(dialog).getByRole('textbox', { name: 'タイトル（必須）' })
+    await userEvent.clear(title)
+    await userEvent.type(title, 'レポートを仕上げる')
+    await userEvent.click(within(dialog).getByRole('button', { name: '保存' }))
+
+    // 先に内容を保存し、次に移す
+    expect(fetchMock.mock.calls.slice(1).map(([url, init]) => [init?.method, url])).toEqual([
+      ['PATCH', '/api/cards/2'],
+      ['PUT', '/api/cards/2/move'],
+    ])
+    expect(callsOf(fetchMock, 'PUT')[0][1]?.body).toBe(JSON.stringify({ listId: 2, position: 2 }))
+
+    const detail = await screen.findByRole('dialog', { name: 'レポートを仕上げる' })
+    expect(within(detail).getByText('リスト').nextElementSibling).toHaveTextContent('作業中')
+    expect(titlesIn('作業中')).toEqual(['アプリを作る', 'API の設計を見直す', 'レポートを仕上げる'])
+  })
+
+  it('編集でリストを変えなければ、移さない', async () => {
+    const fetchMock = mockApi(
+      () => new Response('', { status: 500 }),
+      () => Response.json({ ...board.cards[1], priority: 'low' }),
+    )
+
+    const dialog = await openDetail('レポートを書く')
+    await userEvent.click(within(dialog).getByRole('button', { name: '編集' }))
+    await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: '優先度' }), '低')
+    await userEvent.click(within(dialog).getByRole('button', { name: '保存' }))
+
+    await screen.findByRole('dialog', { name: 'レポートを書く' })
+    expect(callsOf(fetchMock, 'PATCH')).toHaveLength(1)
+    expect(callsOf(fetchMock, 'PUT')).toHaveLength(0)
+  })
+})

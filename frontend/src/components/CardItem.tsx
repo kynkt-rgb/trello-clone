@@ -6,8 +6,8 @@ type Props = {
   card: Card
   /** 今日の日付（"2026-12-10" の形） */
   today: string
-  /** カードを押したときに呼ぶ。押したボタンを渡す（ダイアログを閉じたらフォーカスを戻すため） */
-  onOpen: (card: Card, opener: HTMLButtonElement) => void
+  /** カードを押したときに呼ぶ */
+  onOpen: (card: Card) => void
 }
 
 /**
@@ -26,7 +26,9 @@ export function CardItem({ card, today, onOpen }: Props) {
           type="button"
           className={styles.open}
           aria-haspopup="dialog"
-          onClick={(e) => onOpen(card, e.currentTarget)}
+          // ダイアログを閉じたとき、このボタンを探してフォーカスを戻すための印（カードが別のリストへ移っても探せる）
+          data-card-id={card.id}
+          onClick={() => onOpen(card)}
         >
           {card.text}
         </button>

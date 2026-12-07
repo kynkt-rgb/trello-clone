@@ -8,6 +8,7 @@ import {
 import type { BoardList, CardInput } from '../types'
 import formStyles from './CardForm.module.css'
 import { CardFormFields } from './CardFormFields'
+import { ListSelectField } from './ListSelectField'
 import styles from './NewCardDialog.module.css'
 
 type Props = {
@@ -74,20 +75,7 @@ export function NewCardDialog({ lists, onSubmit, onCancel }: Props) {
           カードを登録
         </h2>
         <form className={formStyles.form} onSubmit={handleSubmit} noValidate>
-          <label className={formStyles.field}>
-            <span className={formStyles.label}>リスト</span>
-            <select
-              className={formStyles.input}
-              value={listId}
-              onChange={(e) => setListId(Number(e.target.value))}
-            >
-              {lists.map((list) => (
-                <option key={list.id} value={list.id}>
-                  {list.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <ListSelectField lists={lists} value={listId} onChange={setListId} />
 
           <CardFormFields
             values={values}

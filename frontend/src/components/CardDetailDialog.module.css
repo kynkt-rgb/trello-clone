@@ -97,3 +97,40 @@
 .none {
   color: #626f86;
 }
+
+/* 移動先のボタン（「作業中へ」など）を横に並べる。入りきらなければ折り返す */
+.moveButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.moveButton {
+  padding: 4px 12px;
+  border: 1px solid #c1c7d0;
+  border-radius: 4px;
+  background: white;
+  color: #172b4d;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.moveButton:hover:not(:disabled) {
+  background: #e9f2ff;
+  border-color: #0079bf;
+}
+
+.moveButton:focus-visible {
+  outline: 2px solid #0079bf;
+}
+
+.moveButton:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* 見る表示で出すエラー（移動できなかったとき） */
+.viewError {
+  margin-bottom: 16px;
+}

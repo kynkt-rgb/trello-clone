@@ -7,7 +7,7 @@ import { ListColumn } from './ListColumn'
 type Props = {
   board: BoardData
   /** カードを押したときに呼ぶ（詳細ダイアログを開く） */
-  onOpenCard: (card: Card, opener: HTMLButtonElement) => void
+  onOpenCard: (card: Card) => void
 }
 
 /**

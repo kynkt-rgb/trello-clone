@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { fetchBoard } from './api/board'
-import { createCard, updateCard } from './api/cards'
+import { createCard, moveCard, updateCard } from './api/cards'
 import styles from './App.module.css'
 import { toDateString } from './board/cardBadges'
 import { Board } from './components/Board'
@@ -19,7 +19,8 @@ type LoadState =
  * アプリ全体の入口（SC-01 ボード画面）。
  * 画面を開いたら GET /api/board でリストとカードを読み込み、ボードとして表示する（UC-01 ボードを見る）。
  * 「＋ 新規」から登録フォームを開き、カードをサーバー（データベース）に保存する（UC-02 カードを追加する）。
- * カードを押すと、そのカードの詳細ダイアログを開く（DL-02）。そこで書き換えて保存できる（UC-08 カードを編集する）。
+ * カードを押すと、そのカードの詳細ダイアログを開く（DL-02）。そこで書き換えて保存したり（UC-08 カードを編集する）、
+ * 別のリストへ移したりできる（UC-04 カードを移動する）。
  */
 function App() {
   const [state, setState] = useState<LoadState>({ status: 'loading' })
@@ -29,8 +30,6 @@ function App() {
   const newButtonRef = useRef<HTMLButtonElement>(null)
   // 詳細ダイアログで見ているカードの id。カードそのものではなく id を持ち、表示するときにボードから探す
   const [detailCardId, setDetailCardId] = useState<number | null>(null)
-  // 詳細ダイアログを開いたカードのボタン。閉じたらここにフォーカスを戻す
-  const detailOpenerRef = useRef<HTMLButtonElement | null>(null)
 
   useEffect(() => {
     // 画面が消えたあと（開発中の StrictMode で 2 回動いたときなど）に届いた結果は使わない
@@ -60,15 +59,17 @@ function App() {
     newButtonRef.current?.focus()
   }
 
-  function openCardDetail(card: Card, opener: HTMLButtonElement) {
-    detailOpenerRef.current = opener
+  function openCardDetail(card: Card) {
     setDetailCardId(card.id)
   }
 
   function closeCardDetail() {
+    // 閉じたら、そのカードのボタンにフォーカスを戻す。
+    // ダイアログの中でカードを別のリストへ移していると、ボタンが作り直されているので、id で探す
+    if (detailCardId !== null) {
+      document.querySelector<HTMLElement>(`[data-card-id="${detailCardId}"]`)?.focus()
+    }
     setDetailCardId(null)
-    detailOpenerRef.current?.focus()
-    detailOpenerRef.current = null
   }
 
   /**
@@ -105,13 +106,42 @@ function App() {
     )
   }
 
+  /**
+   * カードを別のリストの一番下へ移し、保存できたら、移動元と移動先のリストのカードをサーバーが返した並びに置き換える。
+   * 同じリストを指定したときは何もしない。失敗したときは Error をそのまま投げ、ダイアログにメッセージを出す。
+   */
+  async function moveCardToList(card: Card, listId: number) {
+    if (state.status !== 'success' || card.listId === listId) return
+    // 一番下 = 移動先のリストに今あるカードの数
+    const position = state.board.cards.filter((c) => c.listId === listId).length
+    const moved = await moveCard(card.id, listId, position)
+    const changedLists = new Set([card.listId, listId])
+    setState((prev) =>
+      prev.status === 'success'
+        ? {
+            status: 'success',
+            board: {
+              ...prev.board,
+              // 関わった 2 つのリストのカードを丸ごと入れ替える。ほかのリストのカードはそのままの順で残す
+              cards: [...prev.board.cards.filter((c) => !changedLists.has(c.listId)), ...moved],
+            },
+          }
+        : prev,
+    )
+  }
+
+  /**
+   * 詳細ダイアログの編集の「保存」。内容を書き換えて保存し、リストが変わっていればそのリストの一番下へ移す。
+   * 失敗したときは Error をそのまま投げ、ダイアログにメッセージを出す（入力した内容は残る）。
+   */
+  async function saveCardAndMove(card: Card, input: CardInput, listId: number) {
+    await saveCard(card.id, input)
+    await moveCardToList(card, listId)
+  }
+
   const detailCard =
     state.status === 'success' && detailCardId !== null
       ? state.board.cards.find((card) => card.id === detailCardId)
-      : undefined
-  const detailList =
-    state.status === 'success' && detailCard
-      ? state.board.lists.find((list) => list.id === detailCard.listId)
       : undefined
 
   return (
@@ -141,9 +171,10 @@ function App() {
       {detailCard && (
         <CardDetailDialog
           card={detailCard}
-          listName={detailList?.name ?? ''}
+          lists={state.status === 'success' ? state.board.lists : []}
           today={toDateString(new Date())}
-          onSave={(card) => saveCard(detailCard.id, card)}
+          onSave={(input, listId) => saveCardAndMove(detailCard, input, listId)}
+          onMove={(listId) => moveCardToList(detailCard, listId)}
           onClose={closeCardDetail}
         />
       )}
