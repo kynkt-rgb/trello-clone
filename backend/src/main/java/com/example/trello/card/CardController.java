@@ -4,6 +4,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -35,6 +36,12 @@ public class CardController {
 	@PatchMapping("/cards/{id}")
 	public CardResponse update(@PathVariable Long id, @Valid @RequestBody UpdateCardRequest request) {
 		return cardService.update(id, request);
+	}
+
+	/** カードを別のリストや、同じリストの中の別の位置へ移す（UC-04 カードを移動する）。移動元と移動先のリストのカードを返す。 */
+	@PutMapping("/cards/{id}/move")
+	public MoveCardResponse move(@PathVariable Long id, @Valid @RequestBody MoveCardRequest request) {
+		return cardService.move(id, request);
 	}
 
 }

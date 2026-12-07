@@ -75,6 +75,19 @@ public class Card {
 		this.updatedAt = OffsetDateTime.now();
 	}
 
+	/**
+	 * 入っているリストと並び順を変える（UC-04 カードを移動する）。
+	 * 本当に変わったときだけ、最後に変えた日時を今にする（並び順を振り直しただけで動かなかったカードは変えない）。
+	 */
+	public void placeAt(Long listId, int position) {
+		if (this.listId.equals(listId) && this.position == position) {
+			return;
+		}
+		this.listId = listId;
+		this.position = position;
+		this.updatedAt = OffsetDateTime.now();
+	}
+
 	public Long getId() {
 		return id;
 	}

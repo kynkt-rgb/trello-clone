@@ -1,8 +1,13 @@
 package com.example.trello.card;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Stream;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.example.trello.common.BadRequestException;
 import com.example.trello.common.NotFoundException;
 import com.example.trello.list.BoardListRepository;
 
@@ -51,6 +56,61 @@ public class CardService {
 		card.update(request.text().strip(), blankToNull(request.description()), request.priority(), request.due());
 		// すぐにデータベースへ書き込み、書き込めなかったときはここでエラーにする
 		return CardResponse.from(cardRepository.saveAndFlush(card));
+	}
+
+	/**
+	 * カードを、指定したリストの指定した位置へ移す（UC-04 カードを移動する）。
+	 * 移動元と移動先のリストの position を 0 から振り直す（同じリストの中の入れ替えも同じやり方）。
+	 *
+	 * 同時に動かしても並び順が崩れないよう、先にカードの行、次に関わるリストの行を id の小さい順にロックする
+	 * （いつも同じ順でロックするので、2 つの操作がお互いを待ち続けることはない）。
+	 *
+	 * @throws NotFoundException 指定した id のカードやリストがないとき
+	 * @throws BadRequestException 位置が移動先のリストのカードの数より大きいとき
+	 */
+	@Transactional
+	public MoveCardResponse move(Long id, MoveCardRequest request) {
+		Card card = cardRepository.findWithLockById(id)
+			.orElseThrow(() -> new NotFoundException("指定したカードが見つかりません"));
+		Long fromListId = card.getListId();
+		Long toListId = request.listId();
+
+		for (Long listId : Stream.of(fromListId, toListId).distinct().sorted().toList()) {
+			listRepository.findWithLockById(listId)
+				.orElseThrow(() -> new NotFoundException("指定したリストが見つかりません"));
+		}
+
+		// 移すカードを抜いた、移動先のリストのカード（上から順）。ここに差し込む
+		List<Card> toCards = new ArrayList<>(cardRepository.findByListIdOrderByPositionAsc(toListId));
+		toCards.removeIf(c -> c.getId().equals(card.getId()));
+		int position = request.position();
+		if (position > toCards.size()) {
+			throw new BadRequestException("移動先の位置が正しくありません（0〜" + toCards.size() + " にしてください）");
+		}
+		toCards.add(position, card);
+		renumber(toCards, toListId);
+
+		if (!fromListId.equals(toListId)) {
+			List<Card> fromCards = new ArrayList<>(cardRepository.findByListIdOrderByPositionAsc(fromListId));
+			fromCards.removeIf(c -> c.getId().equals(card.getId()));
+			renumber(fromCards, fromListId);
+		}
+
+		cardRepository.flush();
+		List<CardResponse> cards = Stream.of(fromListId, toListId)
+			.distinct()
+			.sorted()
+			.flatMap(listId -> cardRepository.findByListIdOrderByPositionAsc(listId).stream())
+			.map(CardResponse::from)
+			.toList();
+		return new MoveCardResponse(cards);
+	}
+
+	/** カードを、並べた順に 0 から番号を振り直して、そのリストに入れる。 */
+	private static void renumber(List<Card> cards, Long listId) {
+		for (int i = 0; i < cards.size(); i++) {
+			cards.get(i).placeAt(listId, i);
+		}
 	}
 
 	/** 前後の空白を取り、何も残らなければ null（設定なし）にする。 */
