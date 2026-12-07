@@ -1,3 +1,4 @@
+import { useDraggable } from '@dnd-kit/core'
 import type { Card } from '../types'
 import { CardBadges } from './CardBadges'
 import styles from './CardItem.module.css'
@@ -17,10 +18,20 @@ type Props = {
  *
  * タイトルをボタンにして、その押せる範囲をカード全体に広げている（CSS の .open::after）。
  * カード全体を 1 つのボタンにしないのは、あとでカードの中に「×」ボタンを置くため（ボタンの中にボタンは置けない）。
+ *
+ * カードはつかんで動かせる（UC-04 カードを移動する）。少しも動かさずに離したときは、ふつうのクリックとして詳細を開く。
+ * ドラッグ中は、元の場所のカードを半透明にする（ポインターについて動くのは Board の DragOverlay の CardPreview）。
  */
 export function CardItem({ card, today, onOpen }: Props) {
+  // attributes（role="button" など）は付けない。カードは article のままにし、キーボードではタイトルのボタンで詳細を開く
+  const { setNodeRef, listeners, isDragging } = useDraggable({ id: card.id, data: { card } })
+
   return (
-    <article className={styles.card}>
+    <article
+      ref={setNodeRef}
+      className={`${styles.card} ${isDragging ? styles.dragging : ''}`}
+      {...listeners}
+    >
       <p className={styles.text}>
         <button
           type="button"
@@ -33,8 +44,27 @@ export function CardItem({ card, today, onOpen }: Props) {
           {card.text}
         </button>
       </p>
+      <CardBody card={card} today={today} />
+    </article>
+  )
+}
+
+/** ドラッグ中にポインターについて動く、カードの見た目だけの写し（押せない） */
+export function CardPreview({ card, today }: Omit<Props, 'onOpen'>) {
+  return (
+    <article className={`${styles.card} ${styles.preview}`} aria-hidden="true">
+      <p className={styles.text}>{card.text}</p>
+      <CardBody card={card} today={today} />
+    </article>
+  )
+}
+
+/** タイトルの下の部分（詳細と、優先順位・期限の印） */
+function CardBody({ card, today }: Omit<Props, 'onOpen'>) {
+  return (
+    <>
       {card.description && <p className={styles.description}>{card.description}</p>}
       <CardBadges priority={card.priority} due={card.due} today={today} />
-    </article>
+    </>
   )
 }

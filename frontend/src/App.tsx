@@ -3,6 +3,7 @@ import { fetchBoard } from './api/board'
 import { createCard, moveCard, updateCard } from './api/cards'
 import styles from './App.module.css'
 import { toDateString } from './board/cardBadges'
+import { moveCardLocally, replaceListCards } from './board/moveCards'
 import { Board } from './components/Board'
 import { CardDetailDialog } from './components/CardDetailDialog'
 import { Header } from './components/Header'
@@ -20,7 +21,7 @@ type LoadState =
  * 画面を開いたら GET /api/board でリストとカードを読み込み、ボードとして表示する（UC-01 ボードを見る）。
  * 「＋ 新規」から登録フォームを開き、カードをサーバー（データベース）に保存する（UC-02 カードを追加する）。
  * カードを押すと、そのカードの詳細ダイアログを開く（DL-02）。そこで書き換えて保存したり（UC-08 カードを編集する）、
- * 別のリストへ移したりできる（UC-04 カードを移動する）。
+ * 別のリストへ移したりできる（UC-04 カードを移動する）。カードはドラッグ＆ドロップでも移せる。
  */
 function App() {
   const [state, setState] = useState<LoadState>({ status: 'loading' })
@@ -30,6 +31,8 @@ function App() {
   const newButtonRef = useRef<HTMLButtonElement>(null)
   // 詳細ダイアログで見ているカードの id。カードそのものではなく id を持ち、表示するときにボードから探す
   const [detailCardId, setDetailCardId] = useState<number | null>(null)
+  // ドラッグ＆ドロップの保存に失敗したときに、ボードの上に出すメッセージ
+  const [notice, setNotice] = useState<string | null>(null)
 
   useEffect(() => {
     // 画面が消えたあと（開発中の StrictMode で 2 回動いたときなど）に届いた結果は使わない
@@ -51,6 +54,28 @@ function App() {
   function reload() {
     setState({ status: 'loading' })
     setReloadCount((count) => count + 1)
+  }
+
+  /** ボードのカードを書き換える（読み込めているときだけ） */
+  function updateCards(update: (cards: Card[]) => Card[]) {
+    setState((prev) =>
+      prev.status === 'success'
+        ? { status: 'success', board: { ...prev.board, cards: update(prev.board.cards) } }
+        : prev,
+    )
+  }
+
+  /**
+   * 表示したまま、ボードをサーバーから読み込み直す（「読み込み中…」は出さない）。
+   * 保存に失敗して、画面とデータベースの中身がずれたかもしれないときに使う。
+   */
+  function refreshBoard() {
+    fetchBoard()
+      .then((board) => setState({ status: 'success', board }))
+      .catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : 'ボードを読み込めませんでした。'
+        setState({ status: 'error', message })
+      })
   }
 
   function closeDialog() {
@@ -79,11 +104,7 @@ function App() {
   async function addCard(listId: number, card: CardInput) {
     const saved = await createCard(listId, card)
     // サーバーはリストの一番下に作るので、カードの配列の最後に足せば、そのリストの一番下に出る
-    setState((prev) =>
-      prev.status === 'success'
-        ? { status: 'success', board: { ...prev.board, cards: [...prev.board.cards, saved] } }
-        : prev,
-    )
+    updateCards((cards) => [...cards, saved])
     closeDialog()
   }
 
@@ -93,17 +114,7 @@ function App() {
    */
   async function saveCard(id: number, card: CardInput) {
     const saved = await updateCard(id, card)
-    setState((prev) =>
-      prev.status === 'success'
-        ? {
-            status: 'success',
-            board: {
-              ...prev.board,
-              cards: prev.board.cards.map((c) => (c.id === saved.id ? saved : c)),
-            },
-          }
-        : prev,
-    )
+    updateCards((cards) => cards.map((c) => (c.id === saved.id ? saved : c)))
   }
 
   /**
@@ -115,19 +126,25 @@ function App() {
     // 一番下 = 移動先のリストに今あるカードの数
     const position = state.board.cards.filter((c) => c.listId === listId).length
     const moved = await moveCard(card.id, listId, position)
-    const changedLists = new Set([card.listId, listId])
-    setState((prev) =>
-      prev.status === 'success'
-        ? {
-            status: 'success',
-            board: {
-              ...prev.board,
-              // 関わった 2 つのリストのカードを丸ごと入れ替える。ほかのリストのカードはそのままの順で残す
-              cards: [...prev.board.cards.filter((c) => !changedLists.has(c.listId)), ...moved],
-            },
-          }
-        : prev,
-    )
+    updateCards((cards) => replaceListCards(cards, [card.listId, listId], moved))
+  }
+
+  /**
+   * ドラッグ＆ドロップで動かしたカードを保存する（UC-04 カードを移動する）。
+   * 先に画面を書き換えてから保存する（docs/screens.md 3-2）。保存できたら、サーバーが返した並びにそろえる。
+   * 保存できなかったら、メッセージを出してボードを読み込み直す（画面をデータベースの中身に戻す）。
+   */
+  async function moveCardByDrag(card: Card, listId: number, position: number) {
+    setNotice(null)
+    updateCards((cards) => moveCardLocally(cards, card.id, listId, position))
+    try {
+      const moved = await moveCard(card.id, listId, position)
+      updateCards((cards) => replaceListCards(cards, [card.listId, listId], moved))
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : 'カードを移動できませんでした。'
+      setNotice(`${message} ボードを読み込み直しました。`)
+      refreshBoard()
+    }
   }
 
   /**
@@ -164,7 +181,17 @@ function App() {
           </button>
         </div>
       )}
-      {state.status === 'success' && <Board board={state.board} onOpenCard={openCardDetail} />}
+      {state.status === 'success' && notice && (
+        <div className={styles.error} role="alert">
+          <p className={styles.errorText}>{notice}</p>
+          <button type="button" className={styles.reloadButton} onClick={() => setNotice(null)}>
+            閉じる
+          </button>
+        </div>
+      )}
+      {state.status === 'success' && (
+        <Board board={state.board} onOpenCard={openCardDetail} onMoveCard={moveCardByDrag} />
+      )}
       {dialogOpen && state.status === 'success' && (
         <NewCardDialog lists={state.board.lists} onSubmit={addCard} onCancel={closeDialog} />
       )}

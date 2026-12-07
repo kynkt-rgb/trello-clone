@@ -48,13 +48,14 @@ Next.js は今回は使いません。
 | React | 19.3 | 画面を部品（コンポーネント）に分けて作るライブラリ |
 | TypeScript | 6.0 | 型のついた JavaScript。書き間違いを実行前に見つけやすい |
 | Vite | 8.4 | 開発用サーバーとビルド（公開用ファイルを作る）ツール |
-| dnd-kit | まだ入れていない | カードやリストのドラッグ＆ドロップ。カードの移動を作るときに入れる |
+| dnd-kit | @dnd-kit/core 6.3 | カードのドラッグ＆ドロップ（つかむ・落とす場所を決める・ポインターについて動く写しを出す） |
 | fetch（ブラウザの標準機能） | ― | バックエンドの API を呼ぶ |
 | CSS Modules | ―（Vite の標準機能） | 見た目。部品ごとに CSS ファイルを分け、名前がぶつからないようにする |
 | ESLint ＋ Prettier | ESLint 10.16（typescript-eslint 8.74）＋ Prettier 3.10 | コードの書き方のチェックと整形 |
 | Vitest ＋ React Testing Library | Vitest 5.1 ＋ React Testing Library 16.3 | テスト。ブラウザの代わりに jsdom 31 で画面を描画する |
 
 - バージョンは `frontend/package.json` に書いてあり、実際に入る細かいバージョンは `frontend/package-lock.json` で固定しています。
+- **dnd-kit は、安定版の `@dnd-kit/core`（6.x）を使います。** 新しい `@dnd-kit/react` はまだ 0.x（作りが変わる途中）なので使いません。
 - **TypeScript は 7.0 ではなく 6.0 を使います。** Vite のひな型は TypeScript 7.0 と oxlint を使いますが、ESLint で TypeScript を扱う `typescript-eslint` が 6.0 までしか対応していないためです。`typescript-eslint` が 7.0 に対応したら上げます。
 
 ## 4. データベース

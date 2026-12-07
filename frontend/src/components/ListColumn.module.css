@@ -17,3 +17,25 @@
   flex-direction: column; /* カードは縦に並べる */
   gap: 8px;
 }
+
+/* ===== ドラッグ ===== */
+
+/* カードを落とそうとしているリスト */
+.dropTarget {
+  background: #dfe8f5;
+  outline: 2px dashed #579dff;
+}
+
+/* カードが入る位置に出す青い線。上下に負の余白を付けて、線を出してもカードの位置がずれないようにする
+   （線の高さ 3px ＋ すき間 8px を、余白 -5.5px × 2 で打ち消す） */
+.dropLine {
+  height: 3px;
+  margin: -5.5px 0;
+  border-radius: 2px;
+  background: #0c66e4;
+}
+
+/* カードが 0 枚のリストでは、打ち消すすき間がないので余白なし */
+.dropLine:only-child {
+  margin: 0;
+}
