@@ -469,3 +469,191 @@ describe('App（カードの詳細ダイアログ）', () => {
     expect(cardButton).toHaveFocus()
   })
 })
+
+describe('App（カードの編集）', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 5, 10, 0))
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  /**
+   * GET /api/board にはボードを、PATCH /api/cards/{id} には updateResponse を返す fetch の偽物。
+   */
+  function mockApi(updateResponse: () => Response) {
+    const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
+      if (input === '/api/board') return Response.json(board)
+      if (init?.method === 'PATCH') return updateResponse()
+      throw new Error(`想定していない呼び出し: ${input}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    return fetchMock
+  }
+
+  function patchCalls(fetchMock: ReturnType<typeof mockApi>) {
+    return fetchMock.mock.calls.filter(([, init]) => init?.method === 'PATCH')
+  }
+
+  /** 「レポートを書く」（高・期限 12/3）の詳細ダイアログを開き、「編集」を押す */
+  async function startEditing() {
+    render(<App />)
+    await userEvent.click(await screen.findByRole('button', { name: 'レポートを書く' }))
+    await userEvent.click(screen.getByRole('button', { name: '編集' }))
+    return screen.getByRole('dialog', { name: 'カードを編集' })
+  }
+
+  it('「編集」を押すと、今の内容が入った入力欄に変わる', async () => {
+    mockApi(() => new Response('', { status: 500 }))
+
+    const dialog = await startEditing()
+
+    const title = within(dialog).getByRole('textbox', { name: 'タイトル（必須）' })
+    expect(title).toHaveValue('レポートを書く')
+    expect(title).toHaveFocus()
+    expect(within(dialog).getByRole('textbox', { name: '詳細' })).toHaveValue('')
+    expect(within(dialog).getByRole('combobox', { name: '優先度' })).toHaveValue('high')
+    expect(within(dialog).getByLabelText('期限')).toHaveValue('2026-12-03')
+  })
+
+  it('書き換えて保存すると、サーバーに送り、ボードとダイアログに反映する', async () => {
+    const saved: Card = {
+      id: 2,
+      text: 'レポートを仕上げる',
+      description: '図を 2 枚入れる',
+      listId: 1,
+      position: 1,
+      priority: 'low',
+      due: '2026-12-24',
+    }
+    const fetchMock = mockApi(() => Response.json(saved))
+
+    const dialog = await startEditing()
+    const title = within(dialog).getByRole('textbox', { name: 'タイトル（必須）' })
+    await userEvent.clear(title)
+    await userEvent.type(title, ' レポートを仕上げる ')
+    await userEvent.type(within(dialog).getByRole('textbox', { name: '詳細' }), '図を 2 枚入れる')
+    await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: '優先度' }), '低')
+    const due = within(dialog).getByLabelText('期限')
+    await userEvent.clear(due)
+    await userEvent.type(due, '2026-12-24')
+    await userEvent.click(within(dialog).getByRole('button', { name: '保存' }))
+
+    expect(patchCalls(fetchMock)).toEqual([
+      [
+        '/api/cards/2',
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            text: 'レポートを仕上げる',
+            description: '図を 2 枚入れる',
+            priority: 'low',
+            due: '2026-12-24',
+          }),
+        },
+      ],
+    ])
+
+    // ダイアログは見る表示に戻り、新しい内容を出す。フォーカスは「編集」ボタン
+    const detail = await screen.findByRole('dialog', { name: 'レポートを仕上げる' })
+    expect(within(detail).getByText('優先度').nextElementSibling).toHaveTextContent('低')
+    expect(within(detail).getByText('期限').nextElementSibling).toHaveTextContent('2026年12月24日')
+    expect(within(detail).getByText('詳細').nextElementSibling).toHaveTextContent('図を 2 枚入れる')
+    expect(within(detail).getByRole('button', { name: '編集' })).toHaveFocus()
+
+    // ボードのカードも、同じ場所のまま新しい内容になる
+    await userEvent.click(within(detail).getByRole('button', { name: '閉じる' }))
+    const todo = screen.getByRole('region', { name: 'やること' })
+    const cards = within(todo).getAllByRole('article')
+    expect(cards.map((a) => a.querySelector('p')?.textContent)).toEqual([
+      '買い物に行く',
+      'レポートを仕上げる',
+      '部屋の掃除',
+    ])
+    expect(within(cards[1]).getByText('低')).toBeInTheDocument()
+    expect(within(cards[1]).getByText('期限 12/24')).toBeInTheDocument()
+    expect(within(cards[1]).getByText('図を 2 枚入れる')).toBeInTheDocument()
+  })
+
+  it('優先度・期限を「なし」にすると null で送る', async () => {
+    const fetchMock = mockApi(() =>
+      Response.json({
+        ...board.cards[1],
+        priority: null,
+        due: null,
+      }),
+    )
+
+    const dialog = await startEditing()
+    await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: '優先度' }), 'なし')
+    await userEvent.clear(within(dialog).getByLabelText('期限'))
+    await userEvent.click(within(dialog).getByRole('button', { name: '保存' }))
+
+    expect(patchCalls(fetchMock)[0][1]?.body).toBe(
+      JSON.stringify({ text: 'レポートを書く', description: null, priority: null, due: null }),
+    )
+    const detail = await screen.findByRole('dialog', { name: 'レポートを書く' })
+    expect(within(detail).getByText('優先度').nextElementSibling).toHaveTextContent('なし')
+    expect(within(detail).getByText('期限').nextElementSibling).toHaveTextContent('なし')
+  })
+
+  it('タイトルが空なら送らずに、入力を促すメッセージを出す', async () => {
+    const fetchMock = mockApi(() => new Response('', { status: 500 }))
+
+    const dialog = await startEditing()
+    await userEvent.clear(within(dialog).getByRole('textbox', { name: 'タイトル（必須）' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: '保存' }))
+
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('タイトルを入力してください')
+    expect(patchCalls(fetchMock)).toHaveLength(0)
+  })
+
+  it('保存できなかったら、メッセージを出して入力した内容を残す', async () => {
+    mockApi(() => Response.json({ message: '指定したカードが見つかりません' }, { status: 404 }))
+
+    const dialog = await startEditing()
+    const title = within(dialog).getByRole('textbox', { name: 'タイトル（必須）' })
+    await userEvent.type(title, '！')
+    await userEvent.click(within(dialog).getByRole('button', { name: '保存' }))
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      '指定したカードが見つかりません',
+    )
+    expect(title).toHaveValue('レポートを書く！')
+    expect(within(dialog).getByRole('button', { name: '保存' })).toBeEnabled()
+    // ボードのカードは元のまま
+    expect(screen.getByRole('button', { name: 'レポートを書く' })).toBeInTheDocument()
+  })
+
+  it('「キャンセル」か Esc で、何も送らずに見る表示に戻る。編集中は外側を押しても閉じない', async () => {
+    const fetchMock = mockApi(() => new Response('', { status: 500 }))
+
+    let dialog = await startEditing()
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'タイトル（必須）' }), 'あ')
+    // 編集中に外側（暗い部分）を押しても閉じない
+    await userEvent.click(dialog.parentElement!)
+    expect(within(dialog).getByRole('textbox', { name: 'タイトル（必須）' })).toHaveValue(
+      'レポートを書くあ',
+    )
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'キャンセル' }))
+    dialog = screen.getByRole('dialog', { name: 'レポートを書く' })
+    expect(within(dialog).getByRole('button', { name: '編集' })).toHaveFocus()
+
+    // 編集し直すと、前の入力は残っていない
+    await userEvent.click(within(dialog).getByRole('button', { name: '編集' }))
+    expect(screen.getByRole('textbox', { name: 'タイトル（必須）' })).toHaveValue('レポートを書く')
+
+    // 編集中の Esc は見る表示に戻るだけ。もう一度 Esc でダイアログが閉じる
+    await userEvent.keyboard('{Escape}')
+    expect(screen.getByRole('dialog', { name: 'レポートを書く' })).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    expect(patchCalls(fetchMock)).toHaveLength(0)
+  })
+})

@@ -34,8 +34,11 @@ export type Board = {
   cards: Card[]
 }
 
-/** カードを新しく作るときに送るデータ（POST /api/lists/{listId}/cards）。text 以外は null で「設定なし」 */
-export type NewCard = {
+/**
+ * カードを作る・書き換えるときに送るデータ（POST /api/lists/{listId}/cards・PATCH /api/cards/{id}）。
+ * text 以外は null で「設定なし」
+ */
+export type CardInput = {
   text: string
   description: string | null
   priority: Priority | null

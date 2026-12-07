@@ -1,4 +1,4 @@
-import type { Card, NewCard } from '../types'
+import type { Card, CardInput } from '../types'
 import { errorMessage, readJson, request } from './http'
 
 /**
@@ -6,7 +6,7 @@ import { errorMessage, readJson, request } from './http'
  * サーバーが保存したカード（id・position 付き）を返す。
  * 保存できなかったときは、画面にそのまま出せる日本語のメッセージで Error を投げる。
  */
-export async function createCard(listId: number, card: NewCard): Promise<Card> {
+export async function createCard(listId: number, card: CardInput): Promise<Card> {
   const response = await request(`/api/lists/${listId}/cards`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -16,4 +16,21 @@ export async function createCard(listId: number, card: NewCard): Promise<Card> {
     throw new Error(await errorMessage(response, 'カードを登録できませんでした'))
   }
   return readJson<Card>(response, '登録したカードのデータを読み取れませんでした。')
+}
+
+/**
+ * カードのタイトル・詳細・優先順位・期限を書き換え、データベースに保存する（UC-08 カードを編集する）。
+ * 4 つの項目はすべて送った値に置き換わる（null は「設定なし」）。サーバーが保存したカードを返す。
+ * 保存できなかったときは、画面にそのまま出せる日本語のメッセージで Error を投げる。
+ */
+export async function updateCard(id: number, card: CardInput): Promise<Card> {
+  const response = await request(`/api/cards/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(card),
+  })
+  if (!response.ok) {
+    throw new Error(await errorMessage(response, 'カードを保存できませんでした'))
+  }
+  return readJson<Card>(response, '保存したカードのデータを読み取れませんでした。')
 }
