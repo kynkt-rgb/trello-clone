@@ -1,4 +1,4 @@
-import { formatDueLabel, getDueStatus, PRIORITY_LABELS } from '../board/cardBadges'
+import { formatDueDate, formatDueLabel, getDueStatus, PRIORITY_LABELS } from '../board/cardBadges'
 import type { Priority } from '../types'
 import styles from './CardBadges.module.css'
 
@@ -7,6 +7,8 @@ type Props = {
   due: string | null
   /** 今日の日付（"2026-12-10" の形） */
   today: string
+  /** true なら期限を年まで出す（「2026年12月10日」）。false なら「期限 12/10」 */
+  fullDate?: boolean
 }
 
 /**
@@ -14,7 +16,7 @@ type Props = {
  * 優先順位：高=赤・中=黄・低=緑。期限：今日までなら黄色、過ぎていたら赤。
  * どちらも設定していなければ何も出さない。
  */
-export function CardBadges({ priority, due, today }: Props) {
+export function CardBadges({ priority, due, today, fullDate = false }: Props) {
   if (!priority && !due) return null
 
   const dueStatus = due ? getDueStatus(due, today) : null
@@ -31,7 +33,7 @@ export function CardBadges({ priority, due, today }: Props) {
       )}
       {due && dueStatus && (
         <span className={`${styles.badge} ${styles.due} ${styles[dueStatus]}`}>
-          {formatDueLabel(due, dueStatus)}
+          {fullDate ? formatDueDate(due, dueStatus) : formatDueLabel(due, dueStatus)}
         </span>
       )}
     </div>

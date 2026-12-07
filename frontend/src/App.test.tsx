@@ -367,3 +367,105 @@ describe('App（カードの新規登録）', () => {
     expect(postCalls(fetchMock)).toHaveLength(0)
   })
 })
+
+describe('App（カードの詳細ダイアログ）', () => {
+  beforeEach(() => {
+    // 期限の印の判定がずれないよう、今日を 2026-12-05 に固定する
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 5, 10, 0))
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  /** 1 枚目に詳細つきのカードを入れたボードを返す */
+  function mockBoard() {
+    const fetchMock = vi.fn(async () =>
+      Response.json({
+        ...board,
+        cards: [
+          { ...board.cards[0], description: '牛乳と卵\nパンも買う' },
+          ...board.cards.slice(1),
+        ],
+      }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    return fetchMock
+  }
+
+  it('カードを押すと、タイトル・リスト・優先度・期限・詳細を出す', async () => {
+    const fetchMock = mockBoard()
+    render(<App />)
+
+    await userEvent.click(await screen.findByRole('button', { name: '買い物に行く' }))
+
+    const dialog = screen.getByRole('dialog', { name: '買い物に行く' })
+    expect(within(dialog).getByRole('heading', { name: '買い物に行く' })).toBeInTheDocument()
+    expect(within(dialog).getByText('リスト').nextElementSibling).toHaveTextContent('やること')
+    expect(within(dialog).getByText('優先度').nextElementSibling).toHaveTextContent('低')
+    expect(within(dialog).getByText('期限').nextElementSibling).toHaveTextContent(
+      '2026年12月5日（今日）',
+    )
+    // 詳細は全文を、改行もそのまま出す
+    expect(within(dialog).getByText('詳細').nextElementSibling?.textContent).toBe(
+      '牛乳と卵\nパンも買う',
+    )
+    // 見るだけなので、開いても API は呼ばない（最初の読み込みだけ）
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('別のリストのカードを押すと、そのリストの名前を出す', async () => {
+    mockBoard()
+    render(<App />)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'API の設計を見直す' }))
+
+    const dialog = screen.getByRole('dialog', { name: 'API の設計を見直す' })
+    expect(within(dialog).getByText('リスト').nextElementSibling).toHaveTextContent('作業中')
+    expect(within(dialog).getByText('期限').nextElementSibling).toHaveTextContent('2026年12月10日')
+  })
+
+  it('設定していない項目は「なし」と出す', async () => {
+    mockBoard()
+    render(<App />)
+
+    await userEvent.click(await screen.findByRole('button', { name: '部屋の掃除' }))
+
+    const dialog = screen.getByRole('dialog', { name: '部屋の掃除' })
+    expect(within(dialog).getByText('優先度').nextElementSibling).toHaveTextContent('なし')
+    expect(within(dialog).getByText('期限').nextElementSibling).toHaveTextContent('なし')
+    expect(within(dialog).getByText('詳細').nextElementSibling).toHaveTextContent('なし')
+  })
+
+  it('「閉じる」・Esc・外側のクリックで閉じ、フォーカスを押したカードに戻す', async () => {
+    mockBoard()
+    render(<App />)
+    const cardButton = await screen.findByRole('button', { name: 'レポートを書く' })
+
+    // 「閉じる」ボタン（開いたらここにフォーカスが入る）
+    await userEvent.click(cardButton)
+    const closeButton = screen.getByRole('button', { name: '閉じる' })
+    expect(closeButton).toHaveFocus()
+    await userEvent.click(closeButton)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(cardButton).toHaveFocus()
+
+    // Esc（キーボードで開く）
+    await userEvent.keyboard('{Enter}')
+    expect(screen.getByRole('dialog', { name: 'レポートを書く' })).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(cardButton).toHaveFocus()
+
+    // 外側（暗くなっている部分）のクリック。ダイアログの中を押しても閉じない
+    await userEvent.click(cardButton)
+    const dialog = screen.getByRole('dialog', { name: 'レポートを書く' })
+    await userEvent.click(within(dialog).getByText('リスト'))
+    expect(dialog).toBeInTheDocument()
+    await userEvent.click(dialog.parentElement!)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(cardButton).toHaveFocus()
+  })
+})
