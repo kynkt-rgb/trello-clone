@@ -1,35 +1,147 @@
+import {
+  DndContext,
+  DragOverlay,
+  PointerSensor,
+  pointerWithin,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+  type DragMoveEvent,
+  type Announcements,
+  type DragStartEvent,
+} from '@dnd-kit/core'
+import { useState } from 'react'
 import { toDateString } from '../board/cardBadges'
 import { groupCardsByList } from '../board/groupCards'
+import { toMovePosition, type DropTarget } from '../board/moveCards'
 import type { Board as BoardData, Card } from '../types'
 import styles from './Board.module.css'
+import { CardPreview } from './CardItem'
 import { ListColumn } from './ListColumn'
 
 type Props = {
   board: BoardData
   /** カードを押したときに呼ぶ（詳細ダイアログを開く） */
   onOpenCard: (card: Card) => void
+  /**
+   * カードをドラッグ＆ドロップで動かしたときに呼ぶ（UC-04 カードを移動する）。
+   * position は、移すカードを抜いたあとの移動先のリストの並びで数える。今の場所と変わらないときは呼ばない。
+   */
+  onMoveCard: (card: Card, listId: number, position: number) => void
 }
 
 /**
  * ボード全体。リスト（列）を左から position の順に横に並べる（docs/screens.md 2-1）。
  * API がリストを position の順で返すので、並べ替えずにそのまま出す。
+ *
+ * カードは、つかんで別のリストや同じリストの別の位置へ動かせる（docs/screens.md 2-2 No.5、UC-04）。
+ * - 5px 以上動かしたらドラッグを始める。それより少なければ、ふつうのクリック（詳細を開く）になる
+ * - 落とせるのはリストの上だけ。リストの外で離したら、元の場所に戻る
+ * - どのカードの前に入るかは、ポインターの高さと、そのリストのカードの真ん中の高さを比べて決める
  */
-export function Board({ board, onOpenCard }: Props) {
+export function Board({ board, onOpenCard, onMoveCard }: Props) {
   const cardsByList = groupCardsByList(board.lists, board.cards)
   // 期限の印（今日・過ぎています）の判定に使う今日の日付。すべてのカードで同じ日付を使う
   const today = toDateString(new Date())
 
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
+  // つかんでいるカードと、落とそうとしている場所
+  const [activeCard, setActiveCard] = useState<Card | null>(null)
+  const [dropTarget, setDropTarget] = useState<DropTarget | null>(null)
+
+  function handleDragStart(event: DragStartEvent) {
+    setActiveCard((event.active.data.current?.card as Card | undefined) ?? null)
+  }
+
+  function handleDragMove(event: DragMoveEvent) {
+    const next = dropTargetOf(event)
+    // 場所が変わったときだけ書き換える（ポインターが動くたびに描き直さない）
+    setDropTarget((prev) =>
+      prev?.listId === next?.listId && prev?.index === next?.index ? prev : next,
+    )
+  }
+
+  function handleDragEnd(event: DragEndEvent) {
+    const target = dropTargetOf(event)
+    if (activeCard && target) {
+      const position = toMovePosition(activeCard, target, cardsByList.get(target.listId) ?? [])
+      if (position !== null) onMoveCard(activeCard, target.listId, position)
+    }
+    resetDrag()
+  }
+
+  function resetDrag() {
+    setActiveCard(null)
+    setDropTarget(null)
+  }
+
+  /** 青い線を出す位置。落としても今の場所と変わらないときは出さない */
+  function dropLineIndexOf(listId: number): number | null {
+    if (!activeCard || dropTarget?.listId !== listId) return null
+    const position = toMovePosition(activeCard, dropTarget, cardsByList.get(listId) ?? [])
+    return position === null ? null : dropTarget.index
+  }
+
+  // 画面読み上げソフトに伝える文（dnd-kit のままだと英語で id を読むので、カードとリストの名前で日本語にする）
+  const listName = (listId: unknown) => board.lists.find((l) => l.id === listId)?.name ?? ''
+  const cardText = (data: Record<string, unknown> | undefined) =>
+    (data?.card as Card | undefined)?.text ?? ''
+  const announcements: Announcements = {
+    onDragStart: ({ active }) => `「${cardText(active.data.current)}」をつかみました。`,
+    onDragOver: ({ active, over }) =>
+      over
+        ? `「${cardText(active.data.current)}」は「${listName(over.data.current?.listId)}」の上にあります。`
+        : `「${cardText(active.data.current)}」はリストの外にあります。`,
+    onDragEnd: ({ active, over }) =>
+      over
+        ? `「${cardText(active.data.current)}」を「${listName(over.data.current?.listId)}」に置きました。`
+        : `「${cardText(active.data.current)}」を元の場所に戻しました。`,
+    onDragCancel: ({ active }) => `「${cardText(active.data.current)}」を元の場所に戻しました。`,
+  }
+
   return (
-    <main className={styles.board}>
-      {board.lists.map((list) => (
-        <ListColumn
-          key={list.id}
-          list={list}
-          cards={cardsByList.get(list.id) ?? []}
-          today={today}
-          onOpenCard={onOpenCard}
-        />
-      ))}
-    </main>
+    <DndContext
+      sensors={sensors}
+      accessibility={{ announcements }}
+      collisionDetection={pointerWithin}
+      onDragStart={handleDragStart}
+      onDragMove={handleDragMove}
+      onDragEnd={handleDragEnd}
+      onDragCancel={resetDrag}
+    >
+      <main className={styles.board}>
+        {board.lists.map((list) => (
+          <ListColumn
+            key={list.id}
+            list={list}
+            cards={cardsByList.get(list.id) ?? []}
+            today={today}
+            onOpenCard={onOpenCard}
+            isDropTarget={activeCard !== null && dropTarget?.listId === list.id}
+            dropLineIndex={dropLineIndexOf(list.id)}
+          />
+        ))}
+      </main>
+      <DragOverlay>{activeCard && <CardPreview card={activeCard} today={today} />}</DragOverlay>
+    </DndContext>
   )
+}
+
+/**
+ * ポインターの下にあるリストと、その中のどのカードの前に入るか。リストの外なら null。
+ * 何枚目の前に入るかは、ポインターより真ん中が上にあるカードの数（動かしているカード自身も数える）。
+ */
+function dropTargetOf(event: DragMoveEvent | DragEndEvent): DropTarget | null {
+  const listId = event.over?.data.current?.listId as number | undefined
+  if (listId === undefined) return null
+
+  const start = event.activatorEvent as PointerEvent
+  const pointerY = start.clientY + event.delta.y
+  const cards = document.querySelectorAll(`[data-list-id="${listId}"] article`)
+  let index = 0
+  cards.forEach((card) => {
+    const rect = card.getBoundingClientRect()
+    if (rect.top + rect.height / 2 < pointerY) index++
+  })
+  return { listId, index }
 }
