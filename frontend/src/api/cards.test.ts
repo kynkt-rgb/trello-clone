@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Card, NewCard } from '../types'
-import { createCard } from './cards'
+import type { Card, CardInput } from '../types'
+import { createCard, updateCard } from './cards'
 
 function mockFetch(impl: () => Promise<Response>) {
   const fetchMock = vi.fn(impl)
@@ -8,7 +8,7 @@ function mockFetch(impl: () => Promise<Response>) {
   return fetchMock
 }
 
-const input: NewCard = {
+const input: CardInput = {
   text: '牛乳を買う',
   description: '低脂肪のもの',
   priority: 'high',
@@ -54,5 +54,39 @@ describe('createCard', () => {
     })
 
     await expect(createCard(1, input)).rejects.toThrow('サーバーにつながりませんでした。')
+  })
+})
+
+describe('updateCard', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('PATCH /api/cards/{id} に JSON で送り、保存されたカードを返す', async () => {
+    const saved: Card = { id: 2, listId: 1, position: 1, ...input }
+    const fetchMock = mockFetch(async () => Response.json(saved))
+
+    await expect(updateCard(2, input)).resolves.toEqual(saved)
+    expect(fetchMock).toHaveBeenCalledWith('/api/cards/2', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    })
+  })
+
+  it('サーバーが { message } を返したら、そのメッセージで失敗する', async () => {
+    mockFetch(async () =>
+      Response.json({ message: '指定したカードが見つかりません' }, { status: 404 }),
+    )
+
+    await expect(updateCard(99, input)).rejects.toThrow('指定したカードが見つかりません')
+  })
+
+  it('本文が JSON でないエラーなら、ステータスコード入りのメッセージで失敗する', async () => {
+    mockFetch(async () => new Response('', { status: 502 }))
+
+    await expect(updateCard(2, input)).rejects.toThrow(
+      'カードを保存できませんでした（エラー 502）。',
+    )
   })
 })

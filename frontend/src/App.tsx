@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { fetchBoard } from './api/board'
-import { createCard } from './api/cards'
+import { createCard, updateCard } from './api/cards'
 import styles from './App.module.css'
 import { toDateString } from './board/cardBadges'
 import { Board } from './components/Board'
 import { CardDetailDialog } from './components/CardDetailDialog'
 import { Header } from './components/Header'
 import { NewCardDialog } from './components/NewCardDialog'
-import type { Board as BoardData, Card, NewCard } from './types'
+import type { Board as BoardData, Card, CardInput } from './types'
 
 /** 読み込みの状態。読み込み中・失敗・成功のどれか */
 type LoadState =
@@ -19,7 +19,7 @@ type LoadState =
  * アプリ全体の入口（SC-01 ボード画面）。
  * 画面を開いたら GET /api/board でリストとカードを読み込み、ボードとして表示する（UC-01 ボードを見る）。
  * 「＋ 新規」から登録フォームを開き、カードをサーバー（データベース）に保存する（UC-02 カードを追加する）。
- * カードを押すと、そのカードの詳細ダイアログを開く（DL-02）。
+ * カードを押すと、そのカードの詳細ダイアログを開く（DL-02）。そこで書き換えて保存できる（UC-08 カードを編集する）。
  */
 function App() {
   const [state, setState] = useState<LoadState>({ status: 'loading' })
@@ -75,7 +75,7 @@ function App() {
    * カードをサーバーに保存し、保存できたらボードに足してフォームを閉じる。
    * 失敗したときは Error をそのまま投げ、フォームにメッセージを出す（入力した内容は残る）。
    */
-  async function addCard(listId: number, card: NewCard) {
+  async function addCard(listId: number, card: CardInput) {
     const saved = await createCard(listId, card)
     // サーバーはリストの一番下に作るので、カードの配列の最後に足せば、そのリストの一番下に出る
     setState((prev) =>
@@ -84,6 +84,25 @@ function App() {
         : prev,
     )
     closeDialog()
+  }
+
+  /**
+   * 詳細ダイアログで書き換えたカードをサーバーに保存し、保存できたらボードのカードを新しい内容に置き換える。
+   * 失敗したときは Error をそのまま投げ、ダイアログにメッセージを出す（入力した内容は残る）。
+   */
+  async function saveCard(id: number, card: CardInput) {
+    const saved = await updateCard(id, card)
+    setState((prev) =>
+      prev.status === 'success'
+        ? {
+            status: 'success',
+            board: {
+              ...prev.board,
+              cards: prev.board.cards.map((c) => (c.id === saved.id ? saved : c)),
+            },
+          }
+        : prev,
+    )
   }
 
   const detailCard =
@@ -124,6 +143,7 @@ function App() {
           card={detailCard}
           listName={detailList?.name ?? ''}
           today={toDateString(new Date())}
+          onSave={(card) => saveCard(detailCard.id, card)}
           onClose={closeCardDetail}
         />
       )}
