@@ -99,7 +99,7 @@ erDiagram
 | リストを追加 | UC-05 | `POST /api/lists` | `{ "name": "..." }` | 作ったリスト（201 Created） |
 | リスト名を変更 | UC-06 | `PATCH /api/lists/{id}` | `{ "name": "..." }` | 変えたあとのリスト |
 | リストを削除 | UC-07 | `DELETE /api/lists/{id}` | なし | なし（204 No Content） |
-| カードを編集 | UC-08 | `PATCH /api/cards/{id}` | `{ "text": "...", "description": "...", "priority": "high", "due": "2026-12-10" }` | 変えたあとのカード |
+| カードを編集 | UC-08 | `PATCH /api/cards/{id}` | `{ "text": "...", "description": "...", "priority": "high", "due": "2026-12-10" }`（4 つとも置き換える。`text` 以外は省略・null で「設定なし」） | 変えたあとのカード（200 OK） |
 | カードを並び替え | UC-09 | `PUT /api/lists/{listId}/card-order` | `{ "cardIds": [3, 1, 2] }`（並べ終わった順の id） | そのリストのカード一覧 |
 
 **`GET /api/board` が返すデータの例**
@@ -129,6 +129,19 @@ erDiagram
 { "id": 7, "text": "牛乳を買う", "description": "低脂肪のもの", "listId": 1, "position": 3, "priority": "high", "due": "2026-12-24" }
 ```
 
+**`PATCH /api/cards/{id}` の例**
+
+```json
+// 送るデータ（4 つの項目をすべて置き換える。text 以外は省略・null で「設定なし」になる）
+{ "text": "レポートを仕上げる", "description": "図を 2 枚入れる", "priority": "low", "due": null }
+
+// 返すデータ（200 OK）
+{ "id": 2, "text": "レポートを仕上げる", "description": "図を 2 枚入れる", "listId": 1, "position": 1, "priority": "low", "due": null }
+```
+
+- 送らなかった項目は「そのまま」ではなく「設定なし」になります。画面はいつも 4 つの項目をすべて送ります。
+- 入っているリストと並び順は変わりません（変えるときは「カードを移動」の API を使います）。
+
 **並び替えについて**
 - 「優先順位順」「期限順」の並べ方（[機能一覧の UC-09](functions.md)）は画面側で計算し、並べ終わった順の id だけをサーバーに送ります。
 - サーバーは、送られてきた id が「そのリストのカードすべてを、過不足なく1回ずつ」含んでいるかを確かめてから保存します。
@@ -156,7 +169,7 @@ erDiagram
 | カードを追加 | `POST /api/lists/{listId}/cards` | `cards` に1行足す。`position` はそのリストのカードの数（一番下になる）。同じリストへの追加が同時に来ても `position` がぶつからないよう、先にそのリストの行をロックしてから数える。`description`・`priority`・`due` は送られた値（なければ NULL） |
 | カードを削除 | `DELETE /api/cards/{id}` | `cards` から消し、同じリストの残りのカードの `position` を 0 から振り直す |
 | カードを移動 | `PUT /api/cards/{id}/move` | `list_id` を移動先のリストの id に変え、指定した `position` に入れる。移動元と移動先のリストの `position` を 0 から振り直す（同じリストの中の入れ替えも同じやり方） |
-| カードを編集 | `PATCH /api/cards/{id}` | そのカードの `text`・`priority`・`due` を書き換える |
+| カードを編集 | `PATCH /api/cards/{id}` | そのカードの `text`・`description`・`priority`・`due` を、送られた値に置き換える（省略したものは NULL になる）。`list_id` と `position` は変えない |
 | カードを並び替え | `PUT /api/lists/{listId}/card-order` | 送られた id の順に、そのリストのカードの `position` を 0 から振り直す |
 | リストを追加 | `POST /api/lists` | `lists` に1行足す。`position` はリストの数（一番右になる） |
 | リスト名を変更 | `PATCH /api/lists/{id}` | そのリストの `name` を書き換える |

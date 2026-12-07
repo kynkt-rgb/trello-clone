@@ -36,6 +36,23 @@ public class CardService {
 		return CardResponse.from(cardRepository.save(card));
 	}
 
+	/**
+	 * カードのタイトル・詳細・優先順位・期限を、送られた値に置き換えて保存する（UC-08 カードを編集する）。
+	 * 4 つの項目はすべて置き換える。text 以外で省略・null のものは「設定なし」になる。
+	 * 入っているリストと並び順は変えない。
+	 *
+	 * @throws NotFoundException 指定した id のカードがないとき
+	 */
+	@Transactional
+	public CardResponse update(Long id, UpdateCardRequest request) {
+		Card card = cardRepository.findById(id)
+			.orElseThrow(() -> new NotFoundException("指定したカードが見つかりません"));
+
+		card.update(request.text().strip(), blankToNull(request.description()), request.priority(), request.due());
+		// すぐにデータベースへ書き込み、書き込めなかったときはここでエラーにする
+		return CardResponse.from(cardRepository.saveAndFlush(card));
+	}
+
 	/** 前後の空白を取り、何も残らなければ null（設定なし）にする。 */
 	private static String blankToNull(String value) {
 		if (value == null || value.isBlank()) {

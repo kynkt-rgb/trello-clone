@@ -63,6 +63,18 @@ public class Card {
 		this.due = due;
 	}
 
+	/**
+	 * タイトル・詳細・優先順位・期限を書き換え、最後に変えた日時を今にする（UC-08 カードを編集する）。
+	 * 入っているリストと並び順は変えない。
+	 */
+	public void update(String text, String description, String priority, LocalDate due) {
+		this.text = text;
+		this.description = description;
+		this.priority = priority;
+		this.due = due;
+		this.updatedAt = OffsetDateTime.now();
+	}
+
 	public Long getId() {
 		return id;
 	}

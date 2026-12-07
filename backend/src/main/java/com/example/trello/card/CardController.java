@@ -1,6 +1,7 @@
 package com.example.trello.card;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -28,6 +29,12 @@ public class CardController {
 	@ResponseStatus(HttpStatus.CREATED)
 	public CardResponse create(@PathVariable Long listId, @Valid @RequestBody CreateCardRequest request) {
 		return cardService.create(listId, request);
+	}
+
+	/** カードのタイトル・詳細・優先順位・期限を書き換える（UC-08 カードを編集する）。変えたあとのカードを返す。 */
+	@PatchMapping("/cards/{id}")
+	public CardResponse update(@PathVariable Long id, @Valid @RequestBody UpdateCardRequest request) {
+		return cardService.update(id, request);
 	}
 
 }
