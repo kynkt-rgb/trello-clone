@@ -41,6 +41,12 @@ public class ApiExceptionHandler {
 		return new ErrorResponse("URL の id が正しくありません");
 	}
 
+	@ExceptionHandler(BadRequestException.class)
+	@ResponseStatus(HttpStatus.BAD_REQUEST)
+	public ErrorResponse handleBadRequest(BadRequestException e) {
+		return new ErrorResponse(e.getMessage());
+	}
+
 	@ExceptionHandler(NotFoundException.class)
 	@ResponseStatus(HttpStatus.NOT_FOUND)
 	public ErrorResponse handleNotFound(NotFoundException e) {
