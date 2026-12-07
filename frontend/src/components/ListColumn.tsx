@@ -9,7 +9,7 @@ type Props = {
   /** 今日の日付（"2026-12-10" の形） */
   today: string
   /** カードを押したときに呼ぶ（詳細ダイアログを開く） */
-  onOpenCard: (card: Card, opener: HTMLButtonElement) => void
+  onOpenCard: (card: Card) => void
 }
 
 /** リスト（列）1つ分。タイトルと、中のカードを上から並べる（docs/screens.md 2-2 No.2・No.3） */

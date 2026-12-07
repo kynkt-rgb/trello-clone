@@ -34,3 +34,25 @@ export async function updateCard(id: number, card: CardInput): Promise<Card> {
   }
   return readJson<Card>(response, '保存したカードのデータを読み取れませんでした。')
 }
+
+/**
+ * カードを、指定したリストの指定した位置へ移し、データベースに保存する（UC-04 カードを移動する）。
+ * position は移すカードを抜いたあとの並びで数える（0 が一番上）。
+ * サーバーが返す、移動元と移動先のリストのカードすべて（リストの id の順・上から順）を返す。
+ * 保存できなかったときは、画面にそのまま出せる日本語のメッセージで Error を投げる。
+ */
+export async function moveCard(id: number, listId: number, position: number): Promise<Card[]> {
+  const response = await request(`/api/cards/${id}/move`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ listId, position }),
+  })
+  if (!response.ok) {
+    throw new Error(await errorMessage(response, 'カードを移動できませんでした'))
+  }
+  const body = await readJson<{ cards: Card[] }>(
+    response,
+    '移動したカードのデータを読み取れませんでした。',
+  )
+  return body.cards
+}

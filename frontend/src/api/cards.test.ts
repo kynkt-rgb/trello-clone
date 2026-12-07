@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Card, CardInput } from '../types'
-import { createCard, updateCard } from './cards'
+import { createCard, moveCard, updateCard } from './cards'
 
 function mockFetch(impl: () => Promise<Response>) {
   const fetchMock = vi.fn(impl)
@@ -88,5 +88,40 @@ describe('updateCard', () => {
     await expect(updateCard(2, input)).rejects.toThrow(
       'カードを保存できませんでした（エラー 502）。',
     )
+  })
+})
+
+describe('moveCard', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('PUT /api/cards/{id}/move に移動先を送り、返ってきたカードの一覧を返す', async () => {
+    const cards: Card[] = [{ id: 2, listId: 3, position: 0, ...input }]
+    const fetchMock = mockFetch(async () => Response.json({ cards }))
+
+    await expect(moveCard(2, 3, 0)).resolves.toEqual(cards)
+    expect(fetchMock).toHaveBeenCalledWith('/api/cards/2/move', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ listId: 3, position: 0 }),
+    })
+  })
+
+  it('サーバーが { message } を返したら、そのメッセージで失敗する', async () => {
+    mockFetch(async () =>
+      Response.json(
+        { message: '移動先の位置が正しくありません（0〜2 にしてください）' },
+        { status: 400 },
+      ),
+    )
+
+    await expect(moveCard(2, 3, 9)).rejects.toThrow('移動先の位置が正しくありません')
+  })
+
+  it('本文が JSON でないエラーなら、ステータスコード入りのメッセージで失敗する', async () => {
+    mockFetch(async () => new Response('', { status: 502 }))
+
+    await expect(moveCard(2, 3, 0)).rejects.toThrow('カードを移動できませんでした（エラー 502）。')
   })
 })
