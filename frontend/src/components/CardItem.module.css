@@ -6,6 +6,16 @@
   border-radius: 6px;
   padding: 8px 10px;
   box-shadow: 0 1px 1px rgba(0, 0, 0, 0.2); /* 少し浮いて見える影 */
+  position: relative; /* .open::after をカード全体に広げるため */
+}
+
+.card:hover {
+  background: #f7f8f9;
+}
+
+/* キーボードでタイトルのボタンを選んだら、カード全体に枠を出す */
+.card:has(.open:focus-visible) {
+  outline: 2px solid #0079bf;
 }
 
 .text {
@@ -13,7 +23,30 @@
   word-break: break-word; /* 長い文字も折り返す */
 }
 
-/* 詳細。長いときは 3 行で切って「…」にする（全文はカードの編集ダイアログで見る） */
+/* タイトルのボタン。見た目は普通の文字のまま */
+.open {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.open:focus-visible {
+  outline: none; /* 枠は .card のほうに出す */
+}
+
+/* ボタンの押せる範囲をカード全体に広げる */
+.open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+}
+
+/* 詳細。長いときは 3 行で切って「…」にする（全文はカードの詳細ダイアログで見る） */
 .description {
   margin: 0;
   font-size: 13px;

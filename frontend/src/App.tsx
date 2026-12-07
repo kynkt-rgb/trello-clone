@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { fetchBoard } from './api/board'
 import { createCard } from './api/cards'
 import styles from './App.module.css'
+import { toDateString } from './board/cardBadges'
 import { Board } from './components/Board'
+import { CardDetailDialog } from './components/CardDetailDialog'
 import { Header } from './components/Header'
 import { NewCardDialog } from './components/NewCardDialog'
-import type { Board as BoardData, NewCard } from './types'
+import type { Board as BoardData, Card, NewCard } from './types'
 
 /** 読み込みの状態。読み込み中・失敗・成功のどれか */
 type LoadState =
@@ -17,6 +19,7 @@ type LoadState =
  * アプリ全体の入口（SC-01 ボード画面）。
  * 画面を開いたら GET /api/board でリストとカードを読み込み、ボードとして表示する（UC-01 ボードを見る）。
  * 「＋ 新規」から登録フォームを開き、カードをサーバー（データベース）に保存する（UC-02 カードを追加する）。
+ * カードを押すと、そのカードの詳細ダイアログを開く（DL-02）。
  */
 function App() {
   const [state, setState] = useState<LoadState>({ status: 'loading' })
@@ -24,6 +27,10 @@ function App() {
   const [reloadCount, setReloadCount] = useState(0)
   const [dialogOpen, setDialogOpen] = useState(false)
   const newButtonRef = useRef<HTMLButtonElement>(null)
+  // 詳細ダイアログで見ているカードの id。カードそのものではなく id を持ち、表示するときにボードから探す
+  const [detailCardId, setDetailCardId] = useState<number | null>(null)
+  // 詳細ダイアログを開いたカードのボタン。閉じたらここにフォーカスを戻す
+  const detailOpenerRef = useRef<HTMLButtonElement | null>(null)
 
   useEffect(() => {
     // 画面が消えたあと（開発中の StrictMode で 2 回動いたときなど）に届いた結果は使わない
@@ -53,6 +60,17 @@ function App() {
     newButtonRef.current?.focus()
   }
 
+  function openCardDetail(card: Card, opener: HTMLButtonElement) {
+    detailOpenerRef.current = opener
+    setDetailCardId(card.id)
+  }
+
+  function closeCardDetail() {
+    setDetailCardId(null)
+    detailOpenerRef.current?.focus()
+    detailOpenerRef.current = null
+  }
+
   /**
    * カードをサーバーに保存し、保存できたらボードに足してフォームを閉じる。
    * 失敗したときは Error をそのまま投げ、フォームにメッセージを出す（入力した内容は残る）。
@@ -67,6 +85,15 @@ function App() {
     )
     closeDialog()
   }
+
+  const detailCard =
+    state.status === 'success' && detailCardId !== null
+      ? state.board.cards.find((card) => card.id === detailCardId)
+      : undefined
+  const detailList =
+    state.status === 'success' && detailCard
+      ? state.board.lists.find((list) => list.id === detailCard.listId)
+      : undefined
 
   return (
     <>
@@ -88,9 +115,17 @@ function App() {
           </button>
         </div>
       )}
-      {state.status === 'success' && <Board board={state.board} />}
+      {state.status === 'success' && <Board board={state.board} onOpenCard={openCardDetail} />}
       {dialogOpen && state.status === 'success' && (
         <NewCardDialog lists={state.board.lists} onSubmit={addCard} onCancel={closeDialog} />
+      )}
+      {detailCard && (
+        <CardDetailDialog
+          card={detailCard}
+          listName={detailList?.name ?? ''}
+          today={toDateString(new Date())}
+          onClose={closeCardDetail}
+        />
       )}
     </>
   )

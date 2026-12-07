@@ -40,3 +40,15 @@ export function formatDueLabel(due: string, status: DueStatus): string {
   if (status === 'today') return `${base}（今日）`
   return base
 }
+
+/**
+ * 期限を年まで入れた文字にする（カードの詳細ダイアログで使う）。
+ * 例：「2026年12月10日」「2026年12月5日（今日）」「2026年12月3日（過ぎています）」
+ */
+export function formatDueDate(due: string, status: DueStatus): string {
+  const [y, m, d] = due.split('-')
+  const base = `${Number(y)}年${Number(m)}月${Number(d)}日`
+  if (status === 'overdue') return `${base}（過ぎています）`
+  if (status === 'today') return `${base}（今日）`
+  return base
+}
