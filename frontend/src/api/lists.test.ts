@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createList } from './lists'
+import { createList, updateList } from './lists'
 
 function mockFetch(impl: () => Promise<Response>) {
   const fetchMock = vi.fn(impl)
@@ -39,6 +39,40 @@ describe('createList', () => {
 
     await expect(createList('あとで')).rejects.toThrow(
       'リストを追加できませんでした（エラー 502）。',
+    )
+  })
+})
+
+describe('updateList', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('PATCH /api/lists/{id} に名前を送り、保存されたリストを返す', async () => {
+    const list = { id: 2, name: '進行中', position: 1 }
+    const fetchMock = mockFetch(async () => Response.json(list))
+
+    await expect(updateList(2, '進行中')).resolves.toEqual(list)
+    expect(fetchMock).toHaveBeenCalledWith('/api/lists/2', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: '進行中' }),
+    })
+  })
+
+  it('サーバーが { message } を返したら、そのメッセージで失敗する', async () => {
+    mockFetch(async () =>
+      Response.json({ message: '指定したリストが見つかりません' }, { status: 404 }),
+    )
+
+    await expect(updateList(999, '進行中')).rejects.toThrow('指定したリストが見つかりません')
+  })
+
+  it('本文が JSON でないエラーなら、ステータスコード入りのメッセージで失敗する', async () => {
+    mockFetch(async () => new Response('', { status: 502 }))
+
+    await expect(updateList(2, '進行中')).rejects.toThrow(
+      'リストの名前を変えられませんでした（エラー 502）。',
     )
   })
 })

@@ -1214,3 +1214,140 @@ describe('App（リストの追加）', () => {
     expect(screen.getByRole('button', { name: '＋ 新規' })).toBeEnabled()
   })
 })
+
+describe('App（リストの名前を変える）', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  /** GET /api/board にはボードを、PATCH /api/lists/{id} には updateResponse を返す fetch の偽物 */
+  function mockApi(updateResponse: (id: number, name: string) => Response) {
+    const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
+      if (input === '/api/board') return Response.json(board)
+      const match = /^\/api\/lists\/(\d+)$/.exec(input)
+      if (match && init?.method === 'PATCH') {
+        const { name } = JSON.parse(String(init.body)) as { name: string }
+        return updateResponse(Number(match[1]), name)
+      }
+      throw new Error(`想定していない呼び出し: ${input}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    return fetchMock
+  }
+
+  const renamed = (id: number, name: string) =>
+    Response.json(
+      board.lists.map((l) => (l.id === id ? { ...l, name } : l)).find((l) => l.id === id),
+    )
+
+  function patchCalls(fetchMock: ReturnType<typeof mockApi>) {
+    return fetchMock.mock.calls.filter(([, init]) => init?.method === 'PATCH')
+  }
+
+  function listNames() {
+    return screen.getAllByRole('region').map((region) => region.getAttribute('aria-label'))
+  }
+
+  async function startRename(listName: string) {
+    render(<App />)
+    const region = await screen.findByRole('region', { name: listName })
+    await userEvent.click(within(region).getByRole('button', { name: listName }))
+    return screen.getByRole('textbox', { name: 'リストの新しい名前' })
+  }
+
+  it('タイトルを押すと、今の名前が選ばれた入力欄に変わる', async () => {
+    mockApi(renamed)
+
+    const input = await startRename('作業中')
+
+    expect(input).toHaveValue('作業中')
+    expect(input).toHaveFocus()
+    expect((input as HTMLInputElement).selectionStart).toBe(0)
+    expect((input as HTMLInputElement).selectionEnd).toBe(3)
+  })
+
+  it('書き換えて Enter を押すと、前後の空白を取って送り、新しい名前を出す', async () => {
+    const fetchMock = mockApi(renamed)
+
+    const input = await startRename('作業中')
+    await userEvent.clear(input)
+    await userEvent.type(input, '  進行中  {Enter}')
+
+    expect(listNames()).toEqual(['やること', '進行中', '完了'])
+    expect(screen.getByRole('button', { name: '進行中' })).toHaveFocus()
+    await vi.waitFor(() =>
+      expect(patchCalls(fetchMock)).toEqual([
+        [
+          '/api/lists/2',
+          {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: '進行中' }),
+          },
+        ],
+      ]),
+    )
+    // カードはそのまま
+    expect(
+      within(screen.getByRole('region', { name: '進行中' }))
+        .getAllByRole('article')
+        .map((a) => a.querySelector('p')?.textContent),
+    ).toEqual(['アプリを作る', 'API の設計を見直す'])
+  })
+
+  it('入力欄の外をクリックしても決定する', async () => {
+    const fetchMock = mockApi(renamed)
+
+    const input = await startRename('作業中')
+    await userEvent.clear(input)
+    await userEvent.type(input, '進行中')
+    await userEvent.click(screen.getByRole('heading', { name: 'マイボード' }))
+
+    expect(listNames()).toEqual(['やること', '進行中', '完了'])
+    await vi.waitFor(() => expect(patchCalls(fetchMock)).toHaveLength(1))
+  })
+
+  it('Esc で、何も送らずに元の名前に戻す', async () => {
+    const fetchMock = mockApi(renamed)
+
+    const input = await startRename('作業中')
+    await userEvent.clear(input)
+    await userEvent.type(input, '進行中{Escape}')
+
+    expect(listNames()).toEqual(['やること', '作業中', '完了'])
+    expect(screen.getByRole('button', { name: '作業中' })).toHaveFocus()
+    expect(patchCalls(fetchMock)).toHaveLength(0)
+  })
+
+  it('空にしたときと、変えていないときは、何も送らない', async () => {
+    const fetchMock = mockApi(renamed)
+
+    let input = await startRename('作業中')
+    await userEvent.clear(input)
+    await userEvent.type(input, '   {Enter}')
+    expect(listNames()).toEqual(['やること', '作業中', '完了'])
+
+    await userEvent.click(screen.getByRole('button', { name: '作業中' }))
+    input = screen.getByRole('textbox', { name: 'リストの新しい名前' })
+    await userEvent.type(input, '{Enter}')
+
+    expect(listNames()).toEqual(['やること', '作業中', '完了'])
+    expect(patchCalls(fetchMock)).toHaveLength(0)
+  })
+
+  it('保存できなかったら、メッセージを出してボードを読み込み直す', async () => {
+    const fetchMock = mockApi(() =>
+      Response.json({ message: '指定したリストが見つかりません' }, { status: 404 }),
+    )
+
+    const input = await startRename('作業中')
+    await userEvent.clear(input)
+    await userEvent.type(input, '進行中{Enter}')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '指定したリストが見つかりません ボードを読み込み直しました。',
+    )
+    await vi.waitFor(() => expect(listNames()).toEqual(['やること', '作業中', '完了']))
+    expect(fetchMock.mock.calls.filter(([input]) => input === '/api/board')).toHaveLength(2)
+  })
+})

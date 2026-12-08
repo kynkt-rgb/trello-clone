@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { fetchBoard } from './api/board'
-import { createList } from './api/lists'
+import { createList, updateList } from './api/lists'
 import { createCard, deleteCard, moveCard, reorderCards, updateCard } from './api/cards'
 import styles from './App.module.css'
 import { toDateString } from './board/cardBadges'
@@ -10,7 +10,7 @@ import { Board } from './components/Board'
 import { CardDetailDialog } from './components/CardDetailDialog'
 import { Header } from './components/Header'
 import { NewCardDialog } from './components/NewCardDialog'
-import type { Board as BoardData, Card, CardInput } from './types'
+import type { Board as BoardData, BoardList, Card, CardInput } from './types'
 
 /** 読み込みの状態。読み込み中・失敗・成功のどれか */
 type LoadState =
@@ -25,6 +25,7 @@ type LoadState =
  * カードを押すと、そのカードの詳細ダイアログを開く（DL-02）。そこで書き換えて保存したり（UC-08 カードを編集する）、
  * 別のリストへ移したり（UC-04 カードを移動する）、確認してから消したりできる（UC-03 カードを削除する）。
  * ボードの一番右の「＋ リストを追加」から、リストを増やせる（UC-05 リストを追加する）。
+ * リストのタイトルを押すと、名前を変えられる（UC-06 リストの名前を変える）。
  * カードはドラッグ＆ドロップでも移せる。リストの「⇅」から、優先順位順・期限順に並べ直せる（UC-09 カードを並び替える）。
  */
 function App() {
@@ -35,7 +36,7 @@ function App() {
   const newButtonRef = useRef<HTMLButtonElement>(null)
   // 詳細ダイアログで見ているカードの id。カードそのものではなく id を持ち、表示するときにボードから探す
   const [detailCardId, setDetailCardId] = useState<number | null>(null)
-  // ドラッグ＆ドロップ・並び替えの保存に失敗したときに、ボードの上に出すメッセージ
+  // ドラッグ＆ドロップ・並び替え・リスト名の変更の保存に失敗したときに、ボードの上に出すメッセージ
   const [notice, setNotice] = useState<string | null>(null)
 
   useEffect(() => {
@@ -164,6 +165,33 @@ function App() {
     )
   }
 
+  /** ボードのリストを書き換える（読み込めているときだけ） */
+  function updateLists(update: (lists: BoardList[]) => BoardList[]) {
+    setState((prev) =>
+      prev.status === 'success'
+        ? { status: 'success', board: { ...prev.board, lists: update(prev.board.lists) } }
+        : prev,
+    )
+  }
+
+  /**
+   * リストの名前を変えて保存する（UC-06 リストの名前を変える）。
+   * 先に画面を書き換えてから保存する（docs/screens.md 3-2）。保存できたら、サーバーが返したリストにそろえる。
+   * 保存できなかったら、メッセージを出してボードを読み込み直す（画面をデータベースの中身に戻す）。
+   */
+  async function renameList(listId: number, name: string) {
+    setNotice(null)
+    updateLists((lists) => lists.map((l) => (l.id === listId ? { ...l, name } : l)))
+    try {
+      const saved = await updateList(listId, name)
+      updateLists((lists) => lists.map((l) => (l.id === saved.id ? saved : l)))
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : 'リストの名前を変えられませんでした。'
+      setNotice(`${message} ボードを読み込み直しました。`)
+      refreshBoard()
+    }
+  }
+
   /**
    * リストのカードを、選んだ並べ方で並べ直して保存する（UC-09 カードを並び替える）。
    * 先に画面を書き換えてから保存する（docs/screens.md 3-2）。保存できたら、サーバーが返した並びにそろえる。
@@ -253,6 +281,7 @@ function App() {
           onMoveCard={moveCardByDrag}
           onSortCards={sortListCards}
           onAddList={addList}
+          onRenameList={renameList}
         />
       )}
       {dialogOpen && state.status === 'success' && (
