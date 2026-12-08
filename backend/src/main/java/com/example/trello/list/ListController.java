@@ -1,6 +1,8 @@
 package com.example.trello.list;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -27,6 +29,12 @@ public class ListController {
 	@ResponseStatus(HttpStatus.CREATED)
 	public ListResponse create(@Valid @RequestBody CreateListRequest request) {
 		return listService.create(request);
+	}
+
+	/** リストの名前を書き換える（UC-06 リストの名前を変える）。変えたあとのリストを返す。 */
+	@PatchMapping("/{id}")
+	public ListResponse rename(@PathVariable Long id, @Valid @RequestBody UpdateListRequest request) {
+		return listService.rename(id, request);
 	}
 
 }
