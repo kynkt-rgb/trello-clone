@@ -27,4 +27,11 @@ public interface CardRepository extends JpaRepository<Card, Long> {
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	Optional<Card> findWithLockById(Long id);
 
+	/**
+	 * そのリストに入っているカードを id の小さい順に取り出し、トランザクションが終わるまでその行をロックする（SELECT ... FOR UPDATE）。
+	 * いつも同じ順（id の順）でロックするので、ロックを取り合って待ち続けることはない。
+	 */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	List<Card> findWithLockByListIdOrderByIdAsc(Long listId);
+
 }

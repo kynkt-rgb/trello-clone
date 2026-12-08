@@ -45,6 +45,12 @@ public class CardController {
 		return cardService.move(id, request);
 	}
 
+	/** リストのカードを、送られた id の順に並べ直す（UC-09 カードを並び替える）。並べ直したリストのカードを返す。 */
+	@PutMapping("/lists/{listId}/card-order")
+	public ReorderCardsResponse reorder(@PathVariable Long listId, @Valid @RequestBody ReorderCardsRequest request) {
+		return cardService.reorder(listId, request);
+	}
+
 	/** カードを消す（UC-03 カードを削除する）。消したら 204 No Content を返す（本文なし）。 */
 	@DeleteMapping("/cards/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
