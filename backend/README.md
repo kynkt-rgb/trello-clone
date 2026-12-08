@@ -84,6 +84,7 @@ docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 --single-transaction -U
 | カードを削除する（元には戻せない） | `DELETE /api/cards/{id}` |
 | カードを並び替える（リストのカードを送った id の順に並べ直す） | `PUT /api/lists/{listId}/card-order` |
 | リストを追加する（一番右に作る） | `POST /api/lists` |
+| リストの名前を変える | `PATCH /api/lists/{id}` |
 
 返すデータの形は [docs/data.md](../docs/data.md) の「4. API」を参照してください。
 
@@ -143,6 +144,18 @@ curl -i -X POST http://localhost:8080/api/lists \
 ```
 
 名前は前後の空白を取り除いて保存します。空・空白だけ・100 文字より長いときは 400 を返します。
+
+リストの名前を変える例（リスト 2 を「進行中」にする）:
+
+```sh
+curl -i -X PATCH http://localhost:8080/api/lists/2 \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"進行中"}'
+# HTTP/1.1 200
+# {"id":2,"name":"進行中","position":1}
+```
+
+名前のルールはリストの追加と同じです。リストがないときは 404 を返します。並び順と中のカードは変わりません。
 `docker compose down -v` にするとデータ置き場（ボリューム）も消え、データが全部なくなります。
 
 ## テスト

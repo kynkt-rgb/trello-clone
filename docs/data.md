@@ -97,7 +97,7 @@ erDiagram
 | カードを削除 | UC-03 | `DELETE /api/cards/{id}` | なし | なし（204 No Content） |
 | カードを移動 | UC-04 | `PUT /api/cards/{id}/move` | `{ "listId": 2, "position": 0 }`（移動先のリストと、その中の位置。0 が一番上） | `{ "cards": [...] }`：移動元と移動先のリストのカード一覧（200 OK） |
 | リストを追加 | UC-05 | `POST /api/lists` | `{ "name": "..." }` | 作ったリスト `{ "id": 4, "name": "...", "position": 3 }`（201 Created） |
-| リスト名を変更 | UC-06 | `PATCH /api/lists/{id}` | `{ "name": "..." }` | 変えたあとのリスト |
+| リスト名を変更 | UC-06 | `PATCH /api/lists/{id}` | `{ "name": "..." }` | 変えたあとのリスト `{ "id": 2, "name": "...", "position": 1 }`（200 OK） |
 | リストを削除 | UC-07 | `DELETE /api/lists/{id}` | なし | なし（204 No Content） |
 | カードを編集 | UC-08 | `PATCH /api/cards/{id}` | `{ "text": "...", "description": "...", "priority": "high", "due": "2026-12-10" }`（4 つとも置き換える。`text` 以外は省略・null で「設定なし」） | 変えたあとのカード（200 OK） |
 | カードを並び替え | UC-09 | `PUT /api/lists/{listId}/card-order` | `{ "cardIds": [3, 1, 2] }`（並べ終わった順の id） | `{ "cards": [...] }`：そのリストのカード一覧（上から順、200 OK） |
@@ -195,7 +195,7 @@ erDiagram
 | カードを編集 | `PATCH /api/cards/{id}` | そのカードの `text`・`description`・`priority`・`due` を、送られた値に置き換える（省略したものは NULL になる）。`list_id` と `position` は変えない |
 | カードを並び替え | `PUT /api/lists/{listId}/card-order` | 送られた id の順に、そのリストのカードの `position` を 0 から振り直す。同時に操作しても並び順が崩れないよう、移動・削除と同じく先にそのリストのカードの行（id の小さい順）、次にリストの行をロックする。`updated_at` は位置が変わったカードだけ変える |
 | リストを追加 | `POST /api/lists` | `lists` に1行足す。`position` はリストの数（一番右になる）。同時に追加されても `position` がぶつからないよう、先に `lists` テーブルをロックしてから数える（カードの操作が使う行のロックとはぶつからないモード）。名前は前後の空白を取り除いて保存する |
-| リスト名を変更 | `PATCH /api/lists/{id}` | そのリストの `name` を書き換える |
+| リスト名を変更 | `PATCH /api/lists/{id}` | そのリストの `name` を書き換える（前後の空白は取り除く）。`position` と中のカードは変えない |
 | リストを削除 | `DELETE /api/lists/{id}` | `lists` から消す。中のカードは ON DELETE CASCADE で一緒に消える。残りのリストの `position` を振り直す |
 
 どの操作でも、変えた行の `updated_at` を今の日時にします。

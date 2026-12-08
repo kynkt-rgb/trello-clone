@@ -144,7 +144,8 @@ URL はすべて `/api` から始まります。
 | カードを削除する | `DELETE /api/cards/{id}` | できている |
 | カードを並び替える | `PUT /api/lists/{listId}/card-order` | できている |
 | リストを追加する | `POST /api/lists` | できている |
-| リストの名前変更・削除 | `PATCH /api/lists/{id}` など | これから作る |
+| リストの名前を変える | `PATCH /api/lists/{id}` | できている（画面からはまだ使えない） |
+| リストを削除する | `DELETE /api/lists/{id}` | これから作る |
 
 送るデータと返すデータの形は [データ設計の「4. API」](docs/data.md#4-api) を参照してください。
 

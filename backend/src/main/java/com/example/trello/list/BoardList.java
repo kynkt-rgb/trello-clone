@@ -41,6 +41,12 @@ public class BoardList {
 		this.position = position;
 	}
 
+	/** 名前を書き換え、最後に変えた日時を今にする（並び順は変えない）。 */
+	public void rename(String name) {
+		this.name = name;
+		this.updatedAt = OffsetDateTime.now();
+	}
+
 	public Long getId() {
 		return id;
 	}
