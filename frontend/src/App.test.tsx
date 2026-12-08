@@ -907,3 +907,164 @@ describe('App（カードの削除）', () => {
     expect(titlesIn('やること')).toEqual(['買い物に行く', 'レポートを書く', '部屋の掃除'])
   })
 })
+
+describe('App（カードの並び替え）', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  // 「やること」を優先順位順に並べ直したあと、サーバーが返すカード
+  // （レポートを書く：高 → 買い物に行く：低 → 部屋の掃除：なし）
+  const sortedTodo: Card[] = [
+    { ...board.cards[1], position: 0 },
+    { ...board.cards[0], position: 1 },
+    { ...board.cards[2], position: 2 },
+  ]
+
+  /** GET /api/board にはボードを、PUT /api/lists/{id}/card-order には orderResponse を返す fetch の偽物 */
+  function mockApi(orderResponse: () => Response) {
+    const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
+      if (input === '/api/board') return Response.json(board)
+      if (init?.method === 'PUT') return orderResponse()
+      throw new Error(`想定していない呼び出し: ${input}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    return fetchMock
+  }
+
+  function callsOf(fetchMock: ReturnType<typeof mockApi>, method: string) {
+    return fetchMock.mock.calls.filter(([, init]) => (init?.method ?? 'GET') === method)
+  }
+
+  function titlesIn(listName: string) {
+    return within(screen.getByRole('region', { name: listName }))
+      .getAllByRole('article')
+      .map((a) => a.querySelector('p')?.textContent)
+  }
+
+  async function sortButton(listName: string) {
+    return screen.findByRole('button', { name: `「${listName}」のカードを並び替える` })
+  }
+
+  it('「⇅」を押すとメニューを開き、1 つ目の項目にフォーカスを入れる。Esc で何もせずに閉じる', async () => {
+    const fetchMock = mockApi(() => Response.json({ cards: sortedTodo }))
+    render(<App />)
+
+    const button = await sortButton('やること')
+    await userEvent.click(button)
+
+    const menu = screen.getByRole('menu', { name: '並び替え' })
+    expect(
+      within(menu)
+        .getAllByRole('menuitem')
+        .map((item) => item.textContent),
+    ).toEqual(['優先順位順（高 → 低）', '期限順（近い → 遠い）'])
+    expect(within(menu).getByRole('menuitem', { name: '優先順位順（高 → 低）' })).toHaveFocus()
+
+    await userEvent.keyboard('{ArrowDown}')
+    expect(within(menu).getByRole('menuitem', { name: '期限順（近い → 遠い）' })).toHaveFocus()
+
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(button).toHaveFocus()
+    expect(callsOf(fetchMock, 'PUT')).toHaveLength(0)
+    expect(titlesIn('やること')).toEqual(['買い物に行く', 'レポートを書く', '部屋の掃除'])
+  })
+
+  it('メニューの外を押すと、何もせずに閉じる', async () => {
+    const fetchMock = mockApi(() => Response.json({ cards: sortedTodo }))
+    render(<App />)
+
+    await userEvent.click(await sortButton('やること'))
+    await userEvent.click(screen.getByRole('heading', { name: 'マイボード' }))
+
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(callsOf(fetchMock, 'PUT')).toHaveLength(0)
+  })
+
+  it('並べ方を選ぶと、並べ直してサーバーに id の順を送る', async () => {
+    const fetchMock = mockApi(() => Response.json({ cards: sortedTodo }))
+    render(<App />)
+
+    await userEvent.click(await sortButton('やること'))
+    await userEvent.click(screen.getByRole('menuitem', { name: '優先順位順（高 → 低）' }))
+
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(titlesIn('やること')).toEqual(['レポートを書く', '買い物に行く', '部屋の掃除'])
+    expect(callsOf(fetchMock, 'PUT')).toEqual([
+      [
+        '/api/lists/1/card-order',
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ cardIds: [2, 1, 3] }),
+        },
+      ],
+    ])
+    // ほかのリストは変わらない
+    expect(titlesIn('作業中')).toEqual(['アプリを作る', 'API の設計を見直す'])
+  })
+
+  it('期限順を選ぶと、期限が近い順（期限なしは下）に並べる', async () => {
+    const fetchMock = mockApi(() =>
+      Response.json({
+        cards: [
+          { ...board.cards[4], position: 0 },
+          { ...board.cards[3], position: 1 },
+        ],
+      }),
+    )
+    render(<App />)
+
+    await userEvent.click(await sortButton('作業中'))
+    await userEvent.click(screen.getByRole('menuitem', { name: '期限順（近い → 遠い）' }))
+
+    expect(titlesIn('作業中')).toEqual(['API の設計を見直す', 'アプリを作る'])
+    expect(callsOf(fetchMock, 'PUT')[0][0]).toBe('/api/lists/2/card-order')
+  })
+
+  it('並べ直しても順番が変わらないときは、何も送らない', async () => {
+    const fetchMock = mockApi(() => Response.json({ cards: sortedTodo }))
+    render(<App />)
+
+    await userEvent.click(await sortButton('やること'))
+    await userEvent.click(screen.getByRole('menuitem', { name: '優先順位順（高 → 低）' }))
+    // もう並んでいるので、もう一度選んでも送らない
+    await userEvent.click(await sortButton('やること'))
+    await userEvent.click(screen.getByRole('menuitem', { name: '優先順位順（高 → 低）' }))
+
+    expect(callsOf(fetchMock, 'PUT')).toHaveLength(1)
+  })
+
+  it('カードが 2 枚より少ないリストでは「⇅」を押せない', async () => {
+    mockApi(() => Response.json({ cards: [] }))
+    render(<App />)
+
+    expect(await sortButton('完了')).toBeDisabled()
+    expect(await sortButton('やること')).toBeEnabled()
+  })
+
+  it('保存できなかったら、メッセージを出してボードを読み込み直す', async () => {
+    const fetchMock = mockApi(() =>
+      Response.json(
+        {
+          message: '並べるカードが、リストのカードと合っていません。ボードを読み込み直してください',
+        },
+        { status: 400 },
+      ),
+    )
+    render(<App />)
+
+    await userEvent.click(await sortButton('やること'))
+    await userEvent.click(screen.getByRole('menuitem', { name: '優先順位順（高 → 低）' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '並べるカードが、リストのカードと合っていません。ボードを読み込み直してください ボードを読み込み直しました。',
+    )
+    // 読み込み直して、データベースの並びに戻る
+    expect(callsOf(fetchMock, 'GET')).toHaveLength(2)
+    await vi.waitFor(() =>
+      expect(titlesIn('やること')).toEqual(['買い物に行く', 'レポートを書く', '部屋の掃除']),
+    )
+  })
+})

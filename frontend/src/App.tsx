@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { fetchBoard } from './api/board'
-import { createCard, deleteCard, moveCard, updateCard } from './api/cards'
+import { createCard, deleteCard, moveCard, reorderCards, updateCard } from './api/cards'
 import styles from './App.module.css'
 import { toDateString } from './board/cardBadges'
 import { moveCardLocally, removeCardLocally, replaceListCards } from './board/moveCards'
+import { sortCards, type SortKey } from './board/sortCards'
 import { Board } from './components/Board'
 import { CardDetailDialog } from './components/CardDetailDialog'
 import { Header } from './components/Header'
@@ -22,7 +23,7 @@ type LoadState =
  * 「＋ 新規」から登録フォームを開き、カードをサーバー（データベース）に保存する（UC-02 カードを追加する）。
  * カードを押すと、そのカードの詳細ダイアログを開く（DL-02）。そこで書き換えて保存したり（UC-08 カードを編集する）、
  * 別のリストへ移したり（UC-04 カードを移動する）、確認してから消したりできる（UC-03 カードを削除する）。
- * カードはドラッグ＆ドロップでも移せる。
+ * カードはドラッグ＆ドロップでも移せる。リストの「⇅」から、優先順位順・期限順に並べ直せる（UC-09 カードを並び替える）。
  */
 function App() {
   const [state, setState] = useState<LoadState>({ status: 'loading' })
@@ -32,7 +33,7 @@ function App() {
   const newButtonRef = useRef<HTMLButtonElement>(null)
   // 詳細ダイアログで見ているカードの id。カードそのものではなく id を持ち、表示するときにボードから探す
   const [detailCardId, setDetailCardId] = useState<number | null>(null)
-  // ドラッグ＆ドロップの保存に失敗したときに、ボードの上に出すメッセージ
+  // ドラッグ＆ドロップ・並び替えの保存に失敗したときに、ボードの上に出すメッセージ
   const [notice, setNotice] = useState<string | null>(null)
 
   useEffect(() => {
@@ -149,6 +150,34 @@ function App() {
   }
 
   /**
+   * リストのカードを、選んだ並べ方で並べ直して保存する（UC-09 カードを並び替える）。
+   * 先に画面を書き換えてから保存する（docs/screens.md 3-2）。保存できたら、サーバーが返した並びにそろえる。
+   * 並べ直しても順番が変わらないときは、何も送らない。
+   * 保存できなかったら、メッセージを出してボードを読み込み直す（画面をデータベースの中身に戻す）。
+   */
+  async function sortListCards(listId: number, key: SortKey) {
+    if (state.status !== 'success') return
+    const listCards = state.board.cards.filter((c) => c.listId === listId)
+    const sorted = sortCards(listCards, key)
+    if (sorted.every((card, i) => card.id === listCards[i].id)) return
+
+    setNotice(null)
+    const renumbered = sorted.map((card, position) => ({ ...card, position }))
+    updateCards((cards) => replaceListCards(cards, [listId], renumbered))
+    try {
+      const saved = await reorderCards(
+        listId,
+        sorted.map((card) => card.id),
+      )
+      updateCards((cards) => replaceListCards(cards, [listId], saved))
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : 'カードを並び替えられませんでした。'
+      setNotice(`${message} ボードを読み込み直しました。`)
+      refreshBoard()
+    }
+  }
+
+  /**
    * 詳細ダイアログの削除の確認で「削除する」を押したとき。カードをサーバーで消し、消せたらボードから消してダイアログを閉じる。
    * 消したカードにはフォーカスを戻せないので、「＋ 新規」ボタンにフォーカスを移す。
    * 失敗したときは Error をそのまま投げ、ダイアログにメッセージを出す（カードは残る）。
@@ -203,7 +232,12 @@ function App() {
         </div>
       )}
       {state.status === 'success' && (
-        <Board board={state.board} onOpenCard={openCardDetail} onMoveCard={moveCardByDrag} />
+        <Board
+          board={state.board}
+          onOpenCard={openCardDetail}
+          onMoveCard={moveCardByDrag}
+          onSortCards={sortListCards}
+        />
       )}
       {dialogOpen && state.status === 'success' && (
         <NewCardDialog lists={state.board.lists} onSubmit={addCard} onCancel={closeDialog} />
