@@ -34,6 +34,8 @@ type Props = {
   onSortCards: (listId: number, key: SortKey) => void
   /** 「＋ リストを追加」で名前を入れて「追加」を押したときに呼ぶ（UC-05）。失敗したら Error を投げる */
   onAddList: (name: string) => Promise<void>
+  /** リストのタイトルを書き換えて決定したときに呼ぶ（UC-06） */
+  onRenameList: (listId: number, name: string) => void
 }
 
 /**
@@ -45,7 +47,14 @@ type Props = {
  * - 落とせるのはリストの上だけ。リストの外で離したら、元の場所に戻る
  * - どのカードの前に入るかは、ポインターの高さと、そのリストのカードの真ん中の高さを比べて決める
  */
-export function Board({ board, onOpenCard, onMoveCard, onSortCards, onAddList }: Props) {
+export function Board({
+  board,
+  onOpenCard,
+  onMoveCard,
+  onSortCards,
+  onAddList,
+  onRenameList,
+}: Props) {
   const cardsByList = groupCardsByList(board.lists, board.cards)
   // 期限の印（今日・過ぎています）の判定に使う今日の日付。すべてのカードで同じ日付を使う
   const today = toDateString(new Date())
@@ -126,6 +135,7 @@ export function Board({ board, onOpenCard, onMoveCard, onSortCards, onAddList }:
             isDropTarget={activeCard !== null && dropTarget?.listId === list.id}
             dropLineIndex={dropLineIndexOf(list.id)}
             onSortCards={onSortCards}
+            onRenameList={onRenameList}
           />
         ))}
         <AddListForm onAdd={onAddList} />

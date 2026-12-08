@@ -4,6 +4,7 @@ import type { SortKey } from '../board/sortCards'
 import type { BoardList, Card } from '../types'
 import { CardItem } from './CardItem'
 import styles from './ListColumn.module.css'
+import { ListTitle } from './ListTitle'
 import { SortMenu } from './SortMenu'
 
 type Props = {
@@ -20,12 +21,14 @@ type Props = {
   dropLineIndex: number | null
   /** 「⇅」メニューで並べ方を選んだときに呼ぶ（UC-09 カードを並び替える） */
   onSortCards: (listId: number, key: SortKey) => void
+  /** タイトルを書き換えて決定したときに呼ぶ（UC-06 リストの名前を変える） */
+  onRenameList: (listId: number, name: string) => void
 }
 
 /**
  * リスト（列）1つ分。タイトルと、中のカードを上から並べる（docs/screens.md 2-2 No.2・No.3）。
  * リスト全体が、ドラッグしたカードを落とせる場所になる（カードが 0 枚でも落とせる）。
- * タイトルの右の「⇅」から、カードを優先順位順・期限順に並べ直せる（No.10・No.11）。カードが 2 枚より少ないときは押せない。
+ * タイトルを押すと、名前を書き換えられる（No.3）。タイトルの右の「⇅」から、カードを優先順位順・期限順に並べ直せる（No.10・No.11）。カードが 2 枚より少ないときは押せない。
  */
 export function ListColumn({
   list,
@@ -35,6 +38,7 @@ export function ListColumn({
   isDropTarget,
   dropLineIndex,
   onSortCards,
+  onRenameList,
 }: Props) {
   const { setNodeRef } = useDroppable({ id: `list-${list.id}`, data: { listId: list.id } })
   const dropLine = <div className={styles.dropLine} aria-hidden="true" />
@@ -48,7 +52,7 @@ export function ListColumn({
       data-list-id={list.id}
     >
       <div className={styles.header}>
-        <h2 className={styles.title}>{list.name}</h2>
+        <ListTitle name={list.name} onRename={(name) => onRenameList(list.id, name)} />
         <SortMenu
           listName={list.name}
           disabled={cards.length < 2}
