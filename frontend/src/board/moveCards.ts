@@ -61,3 +61,19 @@ export function replaceListCards(cards: Card[], listIds: number[], moved: Card[]
   const changed = new Set(listIds)
   return [...cards.filter((c) => !changed.has(c.listId)), ...moved]
 }
+
+/**
+ * カードを消したあとのカード一覧を作る。
+ * サーバーの削除 API と同じく、消したカードがあったリストの残りのカードの position を 0 から振り直す。
+ * ほかのリストのカードは、そのままの順で残す。
+ *
+ * @param cards ボードのすべてのカード（リストの中は上から順）
+ */
+export function removeCardLocally(cards: Card[], cardId: number): Card[] {
+  const card = cards.find((c) => c.id === cardId)
+  if (!card) return cards
+  let position = 0
+  return cards
+    .filter((c) => c.id !== cardId)
+    .map((c) => (c.listId === card.listId ? { ...c, position: position++ } : c))
+}

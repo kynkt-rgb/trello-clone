@@ -37,6 +37,11 @@ type Props = {
    * 失敗したら Error を投げる（そのメッセージをダイアログに出す）。成功したら、呼び出し側で card を新しい内容にする。
    */
   onMove: (listId: number) => Promise<void>
+  /**
+   * 削除の確認で「削除する」を押したときに呼ぶ。成功したら、呼び出し側でボードからカードを消してダイアログを閉じる。
+   * 失敗したら Error を投げる（そのメッセージをダイアログに出す）。
+   */
+  onDelete: () => Promise<void>
   /** 「×」/ Esc / ダイアログの外をクリックで閉じる */
   onClose: () => void
 }
@@ -46,15 +51,19 @@ type Props = {
  * 開いたときは、タイトル・リスト・優先度・期限・詳細（全文）を見る表示。
  * 「編集」を押すと入力欄に変わり、書き換えて「保存」するとサーバー（データベース）に保存する（UC-08 カードを編集する）。
  * 見る表示の「作業中へ」などのボタンか、編集でリストを選ぶと、別のリストの一番下へ移す（UC-04 カードを移動する）。
+ * 見る表示の「削除」を押すと確認の表示に変わり、「削除する」でカードを消す（UC-03 カードを削除する）。
+ * 元に戻せないので、いきなり消さずに必ず確認する。
  */
-export function CardDetailDialog({ card, lists, today, onSave, onMove, onClose }: Props) {
+export function CardDetailDialog({ card, lists, today, onSave, onMove, onDelete, onClose }: Props) {
   const titleId = useId()
   // 編集中の入力欄の中身。null なら見る表示
   const [values, setValues] = useState<CardFormValues | null>(null)
+  // 削除の確認を出しているときは true
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
   // 編集で選んでいるリスト
   const [listId, setListId] = useState(card.listId)
   const [error, setError] = useState<string | null>(null)
-  // 保存中・移動中は true。その間はボタンを押せない
+  // 保存中・移動中・削除中は true。その間はボタンを押せない
   const [saving, setSaving] = useState(false)
   const editing = values !== null
   const listName = lists.find((list) => list.id === card.listId)?.name ?? ''
@@ -67,6 +76,15 @@ export function CardDetailDialog({ card, lists, today, onSave, onMove, onClose }
     if (wasEditing.current && !editing) editButtonRef.current?.focus()
     wasEditing.current = editing
   }, [editing])
+
+  // 削除の確認をやめて見る表示に戻ったら、「削除」ボタンにフォーカスを戻す
+  // （確認の表示を出したときは、うっかり消さないよう「キャンセル」に入れる）
+  const deleteButtonRef = useRef<HTMLButtonElement>(null)
+  const wasConfirmingDelete = useRef(false)
+  useEffect(() => {
+    if (wasConfirmingDelete.current && !confirmingDelete) deleteButtonRef.current?.focus()
+    wasConfirmingDelete.current = confirmingDelete
+  }, [confirmingDelete])
 
   function startEditing() {
     setValues(cardToFormValues(card))
@@ -86,6 +104,29 @@ export function CardDetailDialog({ card, lists, today, onSave, onMove, onClose }
       closeButtonRef.current?.focus()
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'カードを移動できませんでした。')
+      setSaving(false)
+    }
+  }
+
+  function startConfirmingDelete() {
+    setConfirmingDelete(true)
+    setError(null)
+  }
+
+  function cancelDelete() {
+    setConfirmingDelete(false)
+    setError(null)
+  }
+
+  async function handleDelete() {
+    if (saving) return
+    setError(null)
+    setSaving(true)
+    try {
+      // 消せたら、呼び出し側がダイアログを閉じる（このあと画面から消えるので、ここでは何もしない）
+      await onDelete()
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'カードを削除できませんでした。')
       setSaving(false)
     }
   }
@@ -122,15 +163,16 @@ export function CardDetailDialog({ card, lists, today, onSave, onMove, onClose }
     if (event.key !== 'Escape') return
     event.stopPropagation()
     if (saving) return
-    // 編集中の Esc は、編集をやめて見る表示に戻るだけ（ダイアログは閉じない）
+    // 編集中・削除の確認中の Esc は、やめて見る表示に戻るだけ（ダイアログは閉じない）
     if (editing) cancelEditing()
+    else if (confirmingDelete) cancelDelete()
     else onClose()
   }
 
   // 暗くなっている部分（ダイアログの外）を押したときだけ閉じる。
-  // 編集中は、うっかり入力が消えないように閉じない
+  // 編集中は、うっかり入力が消えないように閉じない。削除の確認中も、答えを選ぶまで閉じない
   function handleBackdropClick(event: MouseEvent<HTMLDivElement>) {
-    if (event.target === event.currentTarget && !editing) onClose()
+    if (event.target === event.currentTarget && !editing && !confirmingDelete && !saving) onClose()
   }
 
   return (
@@ -144,7 +186,7 @@ export function CardDetailDialog({ card, lists, today, onSave, onMove, onClose }
       >
         <div className={styles.header}>
           <h2 id={titleId} className={styles.heading}>
-            {editing ? 'カードを編集' : card.text}
+            {editing ? 'カードを編集' : confirmingDelete ? 'カードを削除しますか？' : card.text}
           </h2>
           <button
             type="button"
@@ -189,6 +231,36 @@ export function CardDetailDialog({ card, lists, today, onSave, onMove, onClose }
               </button>
             </div>
           </form>
+        ) : confirmingDelete ? (
+          <>
+            <p className={styles.confirmText}>
+              「{card.text}」を削除します。削除すると元に戻せません。
+            </p>
+            {error && (
+              <p className={`${formStyles.error} ${styles.viewError}`} role="alert">
+                {error}
+              </p>
+            )}
+            <div className={formStyles.actions}>
+              <button
+                type="button"
+                className={formStyles.cancel}
+                onClick={cancelDelete}
+                disabled={saving}
+                autoFocus
+              >
+                キャンセル
+              </button>
+              <button
+                type="button"
+                className={formStyles.danger}
+                onClick={handleDelete}
+                disabled={saving}
+              >
+                {saving ? '削除中…' : '削除する'}
+              </button>
+            </div>
+          </>
         ) : (
           <>
             <dl className={styles.items}>
@@ -253,6 +325,15 @@ export function CardDetailDialog({ card, lists, today, onSave, onMove, onClose }
               </p>
             )}
             <div className={formStyles.actions}>
+              <button
+                type="button"
+                ref={deleteButtonRef}
+                className={styles.deleteButton}
+                onClick={startConfirmingDelete}
+                disabled={saving}
+              >
+                削除
+              </button>
               <button
                 type="button"
                 ref={editButtonRef}

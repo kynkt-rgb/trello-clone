@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { fetchBoard } from './api/board'
-import { createCard, moveCard, updateCard } from './api/cards'
+import { createCard, deleteCard, moveCard, updateCard } from './api/cards'
 import styles from './App.module.css'
 import { toDateString } from './board/cardBadges'
-import { moveCardLocally, replaceListCards } from './board/moveCards'
+import { moveCardLocally, removeCardLocally, replaceListCards } from './board/moveCards'
 import { Board } from './components/Board'
 import { CardDetailDialog } from './components/CardDetailDialog'
 import { Header } from './components/Header'
@@ -21,7 +21,8 @@ type LoadState =
  * 画面を開いたら GET /api/board でリストとカードを読み込み、ボードとして表示する（UC-01 ボードを見る）。
  * 「＋ 新規」から登録フォームを開き、カードをサーバー（データベース）に保存する（UC-02 カードを追加する）。
  * カードを押すと、そのカードの詳細ダイアログを開く（DL-02）。そこで書き換えて保存したり（UC-08 カードを編集する）、
- * 別のリストへ移したりできる（UC-04 カードを移動する）。カードはドラッグ＆ドロップでも移せる。
+ * 別のリストへ移したり（UC-04 カードを移動する）、確認してから消したりできる（UC-03 カードを削除する）。
+ * カードはドラッグ＆ドロップでも移せる。
  */
 function App() {
   const [state, setState] = useState<LoadState>({ status: 'loading' })
@@ -148,6 +149,18 @@ function App() {
   }
 
   /**
+   * 詳細ダイアログの削除の確認で「削除する」を押したとき。カードをサーバーで消し、消せたらボードから消してダイアログを閉じる。
+   * 消したカードにはフォーカスを戻せないので、「＋ 新規」ボタンにフォーカスを移す。
+   * 失敗したときは Error をそのまま投げ、ダイアログにメッセージを出す（カードは残る）。
+   */
+  async function removeCard(id: number) {
+    await deleteCard(id)
+    updateCards((cards) => removeCardLocally(cards, id))
+    setDetailCardId(null)
+    newButtonRef.current?.focus()
+  }
+
+  /**
    * 詳細ダイアログの編集の「保存」。内容を書き換えて保存し、リストが変わっていればそのリストの一番下へ移す。
    * 失敗したときは Error をそのまま投げ、ダイアログにメッセージを出す（入力した内容は残る）。
    */
@@ -202,6 +215,7 @@ function App() {
           today={toDateString(new Date())}
           onSave={(input, listId) => saveCardAndMove(detailCard, input, listId)}
           onMove={(listId) => moveCardToList(detailCard, listId)}
+          onDelete={() => removeCard(detailCard.id)}
           onClose={closeCardDetail}
         />
       )}

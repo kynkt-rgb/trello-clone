@@ -56,3 +56,15 @@ export async function moveCard(id: number, listId: number, position: number): Pr
   )
   return body.cards
 }
+
+/**
+ * カードをデータベースから消す（UC-03 カードを削除する）。物理削除なので元には戻せない。
+ * サーバーは同じリストの残りのカードを上に詰めて並べ直す（返すデータはない）。
+ * 消せなかったときは、画面にそのまま出せる日本語のメッセージで Error を投げる。
+ */
+export async function deleteCard(id: number): Promise<void> {
+  const response = await request(`/api/cards/${id}`, { method: 'DELETE' })
+  if (!response.ok) {
+    throw new Error(await errorMessage(response, 'カードを削除できませんでした'))
+  }
+}

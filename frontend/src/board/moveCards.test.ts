@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Card } from '../types'
-import { moveCardLocally, replaceListCards, toMovePosition } from './moveCards'
+import { moveCardLocally, removeCardLocally, replaceListCards, toMovePosition } from './moveCards'
 
 function card(id: number, listId: number, position: number): Card {
   return { id, text: `カード${id}`, description: null, listId, position, priority: null, due: null }
@@ -98,5 +98,37 @@ describe('replaceListCards', () => {
       [1, 1],
       [5, 2],
     ])
+  })
+})
+
+describe('removeCardLocally', () => {
+  it('カードを抜き、同じリストの残りのカードを上に詰める', () => {
+    const result = removeCardLocally(cards, 1)
+    expect(layout(result, 1)).toEqual([
+      [2, 0],
+      [3, 1],
+    ])
+  })
+
+  it('ほかのリストのカードは変えない', () => {
+    const result = removeCardLocally(cards, 2)
+    expect(layout(result, 1)).toEqual([
+      [1, 0],
+      [3, 1],
+    ])
+    expect(layout(result, 2)).toEqual([
+      [4, 0],
+      [5, 1],
+    ])
+  })
+
+  it('リストの最後の 1 枚を消すと、そのリストは空になる', () => {
+    const result = removeCardLocally(removeCardLocally(cards, 4), 5)
+    expect(layout(result, 2)).toEqual([])
+    expect(result).toHaveLength(3)
+  })
+
+  it('ないカードの id なら、そのまま返す', () => {
+    expect(removeCardLocally(cards, 99)).toBe(cards)
   })
 })
