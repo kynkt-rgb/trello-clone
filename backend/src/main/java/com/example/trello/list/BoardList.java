@@ -36,6 +36,11 @@ public class BoardList {
 	protected BoardList() {
 	}
 
+	public BoardList(String name, int position) {
+		this.name = name;
+		this.position = position;
+	}
+
 	public Long getId() {
 		return id;
 	}

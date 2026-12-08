@@ -5,6 +5,8 @@ import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
 
 import jakarta.persistence.LockModeType;
 
@@ -19,5 +21,14 @@ public interface BoardListRepository extends JpaRepository<BoardList, Long> {
 	 */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	Optional<BoardList> findWithLockById(Long id);
+
+	/**
+	 * lists テーブル全体を、トランザクションが終わるまでロックする（ほかの「リストの追加」はここで順番待ちになる）。
+	 * リストを足すときに数えた position が、同時に足したリストとぶつからないようにするために使う。
+	 * カードの操作が使う行のロック（SELECT ... FOR UPDATE）とはぶつからないモードにしている。
+	 */
+	@Modifying
+	@Query(value = "LOCK TABLE lists IN SHARE ROW EXCLUSIVE MODE", nativeQuery = true)
+	void lockTable();
 
 }

@@ -96,7 +96,7 @@ erDiagram
 | カードを追加 | UC-02 | `POST /api/lists/{listId}/cards` | `{ "text": "...", "description": "...", "priority": "high", "due": "2026-12-10" }`（`text` 以外は省略・null 可） | 作ったカード（201 Created） |
 | カードを削除 | UC-03 | `DELETE /api/cards/{id}` | なし | なし（204 No Content） |
 | カードを移動 | UC-04 | `PUT /api/cards/{id}/move` | `{ "listId": 2, "position": 0 }`（移動先のリストと、その中の位置。0 が一番上） | `{ "cards": [...] }`：移動元と移動先のリストのカード一覧（200 OK） |
-| リストを追加 | UC-05 | `POST /api/lists` | `{ "name": "..." }` | 作ったリスト（201 Created） |
+| リストを追加 | UC-05 | `POST /api/lists` | `{ "name": "..." }` | 作ったリスト `{ "id": 4, "name": "...", "position": 3 }`（201 Created） |
 | リスト名を変更 | UC-06 | `PATCH /api/lists/{id}` | `{ "name": "..." }` | 変えたあとのリスト |
 | リストを削除 | UC-07 | `DELETE /api/lists/{id}` | なし | なし（204 No Content） |
 | カードを編集 | UC-08 | `PATCH /api/cards/{id}` | `{ "text": "...", "description": "...", "priority": "high", "due": "2026-12-10" }`（4 つとも置き換える。`text` 以外は省略・null で「設定なし」） | 変えたあとのカード（200 OK） |
@@ -194,7 +194,7 @@ erDiagram
 | カードを移動 | `PUT /api/cards/{id}/move` | `list_id` を移動先のリストの id に変え、指定した `position` に入れる。移動元と移動先のリストの `position` を 0 から振り直す（同じリストの中の入れ替えも同じやり方）。同時に動かしても並び順が崩れないよう、先にカードの行、次に移動元と移動先のリストの行を id の小さい順にロックする。`updated_at` は位置が変わったカードだけ変える |
 | カードを編集 | `PATCH /api/cards/{id}` | そのカードの `text`・`description`・`priority`・`due` を、送られた値に置き換える（省略したものは NULL になる）。`list_id` と `position` は変えない |
 | カードを並び替え | `PUT /api/lists/{listId}/card-order` | 送られた id の順に、そのリストのカードの `position` を 0 から振り直す。同時に操作しても並び順が崩れないよう、移動・削除と同じく先にそのリストのカードの行（id の小さい順）、次にリストの行をロックする。`updated_at` は位置が変わったカードだけ変える |
-| リストを追加 | `POST /api/lists` | `lists` に1行足す。`position` はリストの数（一番右になる） |
+| リストを追加 | `POST /api/lists` | `lists` に1行足す。`position` はリストの数（一番右になる）。同時に追加されても `position` がぶつからないよう、先に `lists` テーブルをロックしてから数える（カードの操作が使う行のロックとはぶつからないモード）。名前は前後の空白を取り除いて保存する |
 | リスト名を変更 | `PATCH /api/lists/{id}` | そのリストの `name` を書き換える |
 | リストを削除 | `DELETE /api/lists/{id}` | `lists` から消す。中のカードは ON DELETE CASCADE で一緒に消える。残りのリストの `position` を振り直す |
 
@@ -207,7 +207,7 @@ erDiagram
 
 | 項目 | ルール |
 |---|---|
-| リストの名前 | 空、または空白だけは不可。1〜100文字 |
+| リストの名前 | 空、または空白だけは不可。1〜100文字（前後の空白を取り除いたあとの文字の数）。前後の空白は取り除いて保存する |
 | カードの文字（タイトル） | 空、または空白だけは不可。1〜500文字。前後の空白は取り除いて保存する |
 | カードの詳細 | 2000文字まで。空、または空白だけなら NULL（設定なし）にする |
 | priority | `"high"`・`"medium"`・`"low"`・`null` のどれか |
