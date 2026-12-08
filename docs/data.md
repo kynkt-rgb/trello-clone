@@ -189,7 +189,7 @@ erDiagram
 | 操作 | API | データベースの変わり方 |
 |---|---|---|
 | カードを追加 | `POST /api/lists/{listId}/cards` | `cards` に1行足す。`position` はそのリストのカードの数（一番下になる）。同じリストへの追加が同時に来ても `position` がぶつからないよう、先にそのリストの行をロックしてから数える。`description`・`priority`・`due` は送られた値（なければ NULL） |
-| カードを削除 | `DELETE /api/cards/{id}` | `cards` から消し、同じリストの残りのカードの `position` を 0 から振り直す |
+| カードを削除 | `DELETE /api/cards/{id}` | `cards` から行ごと消し（物理削除。元には戻せない）、同じリストの残りのカードの `position` を 0 から振り直す。同時に操作しても並び順が崩れないよう、移動と同じく先にカードの行、次にそのリストの行をロックする。`updated_at` は位置が変わったカードだけ変える |
 | カードを移動 | `PUT /api/cards/{id}/move` | `list_id` を移動先のリストの id に変え、指定した `position` に入れる。移動元と移動先のリストの `position` を 0 から振り直す（同じリストの中の入れ替えも同じやり方）。同時に動かしても並び順が崩れないよう、先にカードの行、次に移動元と移動先のリストの行を id の小さい順にロックする。`updated_at` は位置が変わったカードだけ変える |
 | カードを編集 | `PATCH /api/cards/{id}` | そのカードの `text`・`description`・`priority`・`due` を、送られた値に置き換える（省略したものは NULL になる）。`list_id` と `position` は変えない |
 | カードを並び替え | `PUT /api/lists/{listId}/card-order` | 送られた id の順に、そのリストのカードの `position` を 0 から振り直す |

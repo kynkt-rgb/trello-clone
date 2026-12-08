@@ -79,6 +79,9 @@ docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 --single-transaction -U
 | 起動確認 | `GET /api/health` |
 | ボードを読み込む（すべてのリストとカード） | `GET /api/board` |
 | カードを追加する（リストの一番下に作る） | `POST /api/lists/{listId}/cards` |
+| カードを編集する（タイトル・詳細・優先順位・期限を置き換える） | `PATCH /api/cards/{id}` |
+| カードを移動する（別のリストや、同じリストの中の別の位置へ） | `PUT /api/cards/{id}/move` |
+| カードを削除する（元には戻せない） | `DELETE /api/cards/{id}` |
 
 返すデータの形は [docs/data.md](../docs/data.md) の「4. API」を参照してください。
 
@@ -103,6 +106,16 @@ curl -i -X POST http://localhost:8080/api/lists/1/cards \
 
 `text`（タイトル）だけが必須です。`description`・`priority`・`due` は省略するか `null` にすると「設定なし」になります。
 入力がおかしいときは 400、リストがないときは 404 で、`{"message":"..."}` の形で理由を返します。
+
+カードを削除する例（カード 1 を消す）:
+
+```sh
+curl -i -X DELETE http://localhost:8080/api/cards/1
+# HTTP/1.1 204
+```
+
+データベースから行ごと消すので、元には戻せません。同じリストの残りのカードは、上に詰めて並び直します（`position` を 0 から振り直す）。
+カードがないときは 404 で、`{"message":"指定したカードが見つかりません"}` を返します。
 `docker compose down -v` にするとデータ置き場（ボリューム）も消え、データが全部なくなります。
 
 ## テスト
