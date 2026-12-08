@@ -1,6 +1,7 @@
 package com.example.trello.list;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -35,6 +36,13 @@ public class ListController {
 	@PatchMapping("/{id}")
 	public ListResponse rename(@PathVariable Long id, @Valid @RequestBody UpdateListRequest request) {
 		return listService.rename(id, request);
+	}
+
+	/** リストを中のカードごと消す（UC-07 リストを削除する）。消したら 204 No Content を返す（本文なし）。 */
+	@DeleteMapping("/{id}")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void delete(@PathVariable Long id) {
+		listService.delete(id);
 	}
 
 }

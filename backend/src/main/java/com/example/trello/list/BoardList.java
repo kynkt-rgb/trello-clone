@@ -47,6 +47,15 @@ public class BoardList {
 		this.updatedAt = OffsetDateTime.now();
 	}
 
+	/** 並び順を変える。変わらないときは何もしない（最後に変えた日時も変えない）。 */
+	public void moveTo(int position) {
+		if (this.position == position) {
+			return;
+		}
+		this.position = position;
+		this.updatedAt = OffsetDateTime.now();
+	}
+
 	public Long getId() {
 		return id;
 	}

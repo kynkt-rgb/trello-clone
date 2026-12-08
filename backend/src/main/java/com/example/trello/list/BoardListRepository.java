@@ -27,6 +27,13 @@ public interface BoardListRepository extends JpaRepository<BoardList, Long> {
 	 * リストを足すときに数えた position が、同時に足したリストとぶつからないようにするために使う。
 	 * カードの操作が使う行のロック（SELECT ... FOR UPDATE）とはぶつからないモードにしている。
 	 */
+	/**
+	 * すべてのリストを id の小さい順に取り出し、トランザクションが終わるまでその行をロックする（SELECT ... FOR UPDATE）。
+	 * カードの移動と同じく id の順でロックするので、ロックを取り合って待ち続けることはない。
+	 */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	List<BoardList> findAllWithLockByOrderByIdAsc();
+
 	@Modifying
 	@Query(value = "LOCK TABLE lists IN SHARE ROW EXCLUSIVE MODE", nativeQuery = true)
 	void lockTable();
