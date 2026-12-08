@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createList, updateList } from './lists'
+import { createList, deleteList, updateList } from './lists'
 
 function mockFetch(impl: () => Promise<Response>) {
   const fetchMock = vi.fn(impl)
@@ -74,5 +74,32 @@ describe('updateList', () => {
     await expect(updateList(2, '進行中')).rejects.toThrow(
       'リストの名前を変えられませんでした（エラー 502）。',
     )
+  })
+})
+
+describe('deleteList', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('DELETE /api/lists/{id} を送る', async () => {
+    const fetchMock = mockFetch(async () => new Response(null, { status: 204 }))
+
+    await expect(deleteList(2)).resolves.toBeUndefined()
+    expect(fetchMock).toHaveBeenCalledWith('/api/lists/2', { method: 'DELETE' })
+  })
+
+  it('サーバーが { message } を返したら、そのメッセージで失敗する', async () => {
+    mockFetch(async () =>
+      Response.json({ message: '指定したリストが見つかりません' }, { status: 404 }),
+    )
+
+    await expect(deleteList(999)).rejects.toThrow('指定したリストが見つかりません')
+  })
+
+  it('本文が JSON でないエラーなら、ステータスコード入りのメッセージで失敗する', async () => {
+    mockFetch(async () => new Response('', { status: 502 }))
+
+    await expect(deleteList(2)).rejects.toThrow('リストを削除できませんでした（エラー 502）。')
   })
 })

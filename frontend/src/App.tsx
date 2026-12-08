@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { fetchBoard } from './api/board'
-import { createList, updateList } from './api/lists'
+import { createList, deleteList, updateList } from './api/lists'
 import { createCard, deleteCard, moveCard, reorderCards, updateCard } from './api/cards'
 import styles from './App.module.css'
 import { toDateString } from './board/cardBadges'
@@ -8,6 +8,7 @@ import { moveCardLocally, removeCardLocally, replaceListCards } from './board/mo
 import { sortCards, type SortKey } from './board/sortCards'
 import { Board } from './components/Board'
 import { CardDetailDialog } from './components/CardDetailDialog'
+import { DeleteListDialog } from './components/DeleteListDialog'
 import { Header } from './components/Header'
 import { NewCardDialog } from './components/NewCardDialog'
 import type { Board as BoardData, BoardList, Card, CardInput } from './types'
@@ -26,6 +27,7 @@ type LoadState =
  * 別のリストへ移したり（UC-04 カードを移動する）、確認してから消したりできる（UC-03 カードを削除する）。
  * ボードの一番右の「＋ リストを追加」から、リストを増やせる（UC-05 リストを追加する）。
  * リストのタイトルを押すと、名前を変えられる（UC-06 リストの名前を変える）。
+ * リストの「×」から、確認してリストを中のカードごと消せる（UC-07 リストを削除する）。
  * カードはドラッグ＆ドロップでも移せる。リストの「⇅」から、優先順位順・期限順に並べ直せる（UC-09 カードを並び替える）。
  */
 function App() {
@@ -36,6 +38,8 @@ function App() {
   const newButtonRef = useRef<HTMLButtonElement>(null)
   // 詳細ダイアログで見ているカードの id。カードそのものではなく id を持ち、表示するときにボードから探す
   const [detailCardId, setDetailCardId] = useState<number | null>(null)
+  // 削除の確認ダイアログ（DL-01）を出しているリストの id
+  const [deleteListId, setDeleteListId] = useState<number | null>(null)
   // ドラッグ＆ドロップ・並び替え・リスト名の変更の保存に失敗したときに、ボードの上に出すメッセージ
   const [notice, setNotice] = useState<string | null>(null)
 
@@ -192,6 +196,39 @@ function App() {
     }
   }
 
+  /** リスト削除の確認ダイアログを、何もせずに閉じる。押した「×」にフォーカスを戻す */
+  function cancelDeleteList() {
+    if (deleteListId !== null) {
+      document.querySelector<HTMLElement>(`[data-delete-list-id="${deleteListId}"]`)?.focus()
+    }
+    setDeleteListId(null)
+  }
+
+  /**
+   * 確認ダイアログで「削除する」を押したとき（UC-07 リストを削除する）。
+   * リストをサーバーで中のカードごと消し、消せたらボードからリストとそのカードを消して、残りのリストを左に詰める。
+   * 消したリストにはフォーカスを戻せないので、「＋ リストを追加」ボタンにフォーカスを移す。
+   * 失敗したときは Error をそのまま投げ、ダイアログにメッセージを出す（リストは残る）。
+   */
+  async function removeList(listId: number) {
+    await deleteList(listId)
+    setState((prev) =>
+      prev.status === 'success'
+        ? {
+            status: 'success',
+            board: {
+              lists: prev.board.lists
+                .filter((l) => l.id !== listId)
+                .map((l, position) => ({ ...l, position })),
+              cards: prev.board.cards.filter((c) => c.listId !== listId),
+            },
+          }
+        : prev,
+    )
+    setDeleteListId(null)
+    document.querySelector<HTMLElement>('[data-add-list-button]')?.focus()
+  }
+
   /**
    * リストのカードを、選んだ並べ方で並べ直して保存する（UC-09 カードを並び替える）。
    * 先に画面を書き換えてから保存する（docs/screens.md 3-2）。保存できたら、サーバーが返した並びにそろえる。
@@ -241,6 +278,11 @@ function App() {
     await moveCardToList(card, listId)
   }
 
+  const listToDelete =
+    state.status === 'success' && deleteListId !== null
+      ? state.board.lists.find((list) => list.id === deleteListId)
+      : undefined
+
   const detailCard =
     state.status === 'success' && detailCardId !== null
       ? state.board.cards.find((card) => card.id === detailCardId)
@@ -282,10 +324,19 @@ function App() {
           onSortCards={sortListCards}
           onAddList={addList}
           onRenameList={renameList}
+          onDeleteList={(list) => setDeleteListId(list.id)}
         />
       )}
       {dialogOpen && state.status === 'success' && (
         <NewCardDialog lists={state.board.lists} onSubmit={addCard} onCancel={closeDialog} />
+      )}
+      {listToDelete && state.status === 'success' && (
+        <DeleteListDialog
+          list={listToDelete}
+          cardCount={state.board.cards.filter((c) => c.listId === listToDelete.id).length}
+          onDelete={() => removeList(listToDelete.id)}
+          onCancel={cancelDeleteList}
+        />
       )}
       {detailCard && (
         <CardDetailDialog

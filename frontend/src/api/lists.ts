@@ -34,3 +34,15 @@ export async function updateList(id: number, name: string): Promise<BoardList> {
   }
   return readJson<BoardList>(response, '名前を変えたリストのデータを読み取れませんでした。')
 }
+
+/**
+ * リストを中のカードごとデータベースから消す（UC-07 リストを削除する）。物理削除なので元には戻せない。
+ * サーバーは残りのリストを左に詰めて並べ直す（返すデータはない）。
+ * 消せなかったときは、画面にそのまま出せる日本語のメッセージで Error を投げる。
+ */
+export async function deleteList(id: number): Promise<void> {
+  const response = await request(`/api/lists/${id}`, { method: 'DELETE' })
+  if (!response.ok) {
+    throw new Error(await errorMessage(response, 'リストを削除できませんでした'))
+  }
+}

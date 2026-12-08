@@ -87,6 +87,8 @@ export function AddListForm({ onAdd }: Props) {
         type="button"
         ref={openButtonRef}
         className={styles.openButton}
+        // リストを消したあと、このボタンを探してフォーカスを移すための印
+        data-add-list-button
         onClick={() => setOpen(true)}
       >
         ＋ リストを追加
