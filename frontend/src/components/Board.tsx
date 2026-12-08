@@ -16,6 +16,7 @@ import { groupCardsByList } from '../board/groupCards'
 import { toMovePosition, type DropTarget } from '../board/moveCards'
 import type { SortKey } from '../board/sortCards'
 import type { Board as BoardData, Card } from '../types'
+import { AddListForm } from './AddListForm'
 import styles from './Board.module.css'
 import { CardPreview } from './CardItem'
 import { ListColumn } from './ListColumn'
@@ -31,18 +32,20 @@ type Props = {
   onMoveCard: (card: Card, listId: number, position: number) => void
   /** リストの「⇅」メニューで並べ方を選んだときに呼ぶ（UC-09 カードを並び替える） */
   onSortCards: (listId: number, key: SortKey) => void
+  /** 「＋ リストを追加」で名前を入れて「追加」を押したときに呼ぶ（UC-05）。失敗したら Error を投げる */
+  onAddList: (name: string) => Promise<void>
 }
 
 /**
  * ボード全体。リスト（列）を左から position の順に横に並べる（docs/screens.md 2-1）。
- * API がリストを position の順で返すので、並べ替えずにそのまま出す。
+ * API がリストを position の順で返すので、並べ替えずにそのまま出す。一番右に「＋ リストを追加」を置く（UC-05）。
  *
  * カードは、つかんで別のリストや同じリストの別の位置へ動かせる（docs/screens.md 2-2 No.5、UC-04）。
  * - 5px 以上動かしたらドラッグを始める。それより少なければ、ふつうのクリック（詳細を開く）になる
  * - 落とせるのはリストの上だけ。リストの外で離したら、元の場所に戻る
  * - どのカードの前に入るかは、ポインターの高さと、そのリストのカードの真ん中の高さを比べて決める
  */
-export function Board({ board, onOpenCard, onMoveCard, onSortCards }: Props) {
+export function Board({ board, onOpenCard, onMoveCard, onSortCards, onAddList }: Props) {
   const cardsByList = groupCardsByList(board.lists, board.cards)
   // 期限の印（今日・過ぎています）の判定に使う今日の日付。すべてのカードで同じ日付を使う
   const today = toDateString(new Date())
@@ -125,6 +128,7 @@ export function Board({ board, onOpenCard, onMoveCard, onSortCards }: Props) {
             onSortCards={onSortCards}
           />
         ))}
+        <AddListForm onAdd={onAddList} />
       </main>
       <DragOverlay>{activeCard && <CardPreview card={activeCard} today={today} />}</DragOverlay>
     </DndContext>

@@ -1068,3 +1068,149 @@ describe('App（カードの並び替え）', () => {
     )
   })
 })
+
+describe('App（リストの追加）', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  /** GET /api/board にはボードを、POST /api/lists には createResponse を返す fetch の偽物 */
+  function mockApi(createResponse: (name: string) => Response) {
+    const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
+      if (input === '/api/board') return Response.json(board)
+      if (input === '/api/lists' && init?.method === 'POST') {
+        const { name } = JSON.parse(String(init.body)) as { name: string }
+        return createResponse(name)
+      }
+      throw new Error(`想定していない呼び出し: ${input}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    return fetchMock
+  }
+
+  function postCalls(fetchMock: ReturnType<typeof mockApi>) {
+    return fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
+  }
+
+  function listNames() {
+    return screen.getAllByRole('region').map((region) => region.getAttribute('aria-label'))
+  }
+
+  let nextId = 4
+  const created = (name: string) =>
+    Response.json({ id: nextId, name, position: nextId++ - 1 }, { status: 201 })
+
+  beforeEach(() => {
+    nextId = 4
+  })
+
+  it('「＋ リストを追加」を押すと入力欄に変わり、入力欄にフォーカスが入る', async () => {
+    mockApi(created)
+    render(<App />)
+
+    await userEvent.click(await screen.findByRole('button', { name: '＋ リストを追加' }))
+
+    expect(screen.getByRole('textbox', { name: 'リストの名前' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: '追加' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '＋ リストを追加' })).not.toBeInTheDocument()
+  })
+
+  it('名前を入れて Enter を押すと、前後の空白を取って送り、一番右にリストを出す。続けて追加できる', async () => {
+    const fetchMock = mockApi(created)
+    render(<App />)
+
+    await userEvent.click(await screen.findByRole('button', { name: '＋ リストを追加' }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'リストの名前' }), '  あとで  {Enter}')
+
+    expect(await screen.findByRole('region', { name: 'あとで' })).toBeInTheDocument()
+    expect(listNames()).toEqual(['やること', '作業中', '完了', 'あとで'])
+    expect(postCalls(fetchMock)).toEqual([
+      [
+        '/api/lists',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: 'あとで' }),
+        },
+      ],
+    ])
+
+    // 入力欄は空になって開いたまま。「追加」ボタンでも追加できる
+    const input = screen.getByRole('textbox', { name: 'リストの名前' })
+    expect(input).toHaveValue('')
+    expect(input).toHaveFocus()
+    await userEvent.type(input, 'いつか')
+    await userEvent.click(screen.getByRole('button', { name: '追加' }))
+
+    expect(await screen.findByRole('region', { name: 'いつか' })).toBeInTheDocument()
+    expect(listNames()).toEqual(['やること', '作業中', '完了', 'あとで', 'いつか'])
+  })
+
+  it('名前が空（空白だけ）なら送らずに、入力を促すメッセージを出す', async () => {
+    const fetchMock = mockApi(created)
+    render(<App />)
+
+    await userEvent.click(await screen.findByRole('button', { name: '＋ リストを追加' }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'リストの名前' }), '   {Enter}')
+
+    expect(screen.getByRole('alert')).toHaveTextContent('リストの名前を入力してください')
+    expect(screen.getByRole('textbox', { name: 'リストの名前' })).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    )
+    expect(postCalls(fetchMock)).toHaveLength(0)
+  })
+
+  it('保存できなかったら、サーバーのメッセージを出して入力した名前を残す', async () => {
+    mockApi(() =>
+      Response.json({ message: 'リストの名前は100文字以内で入力してください' }, { status: 400 }),
+    )
+    render(<App />)
+
+    await userEvent.click(await screen.findByRole('button', { name: '＋ リストを追加' }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'リストの名前' }), 'あとで{Enter}')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'リストの名前は100文字以内で入力してください',
+    )
+    expect(screen.getByRole('textbox', { name: 'リストの名前' })).toHaveValue('あとで')
+    expect(listNames()).toEqual(['やること', '作業中', '完了'])
+  })
+
+  it('「キャンセル」か Esc で、何も送らずに閉じてボタンにフォーカスを戻す', async () => {
+    const fetchMock = mockApi(created)
+    render(<App />)
+
+    await userEvent.click(await screen.findByRole('button', { name: '＋ リストを追加' }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'リストの名前' }), 'あとで')
+    await userEvent.click(screen.getByRole('button', { name: 'キャンセル' }))
+    expect(screen.getByRole('button', { name: '＋ リストを追加' })).toHaveFocus()
+
+    await userEvent.click(screen.getByRole('button', { name: '＋ リストを追加' }))
+    // 閉じたら入力は消える
+    expect(screen.getByRole('textbox', { name: 'リストの名前' })).toHaveValue('')
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('textbox', { name: 'リストの名前' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '＋ リストを追加' })).toHaveFocus()
+
+    expect(postCalls(fetchMock)).toHaveLength(0)
+  })
+
+  it('リストが 1 つもないボードでも、リストを追加すると「＋ 新規」を押せるようになる', async () => {
+    const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
+      if (input === '/api/board') return Response.json({ lists: [], cards: [] })
+      if (init?.method === 'POST')
+        return Response.json({ id: 1, name: 'やること', position: 0 }, { status: 201 })
+      throw new Error(`想定していない呼び出し: ${input}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    render(<App />)
+
+    await userEvent.click(await screen.findByRole('button', { name: '＋ リストを追加' }))
+    expect(screen.getByRole('button', { name: '＋ 新規' })).toBeDisabled()
+    await userEvent.type(screen.getByRole('textbox', { name: 'リストの名前' }), 'やること{Enter}')
+
+    expect(await screen.findByRole('region', { name: 'やること' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '＋ 新規' })).toBeEnabled()
+  })
+})
