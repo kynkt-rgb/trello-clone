@@ -1,7 +1,11 @@
 package com.example.trello.card;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import org.springframework.stereotype.Service;
@@ -13,6 +17,9 @@ import com.example.trello.list.BoardListRepository;
 
 @Service
 public class CardService {
+
+	/** 並べ替えで送られた id が、リストのカードと合わないときのメッセージ。 */
+	private static final String MISMATCH_MESSAGE = "並べるカードが、リストのカードと合っていません。ボードを読み込み直してください";
 
 	private final BoardListRepository listRepository;
 
@@ -129,6 +136,59 @@ public class CardService {
 		renumber(cardRepository.findByListIdOrderByPositionAsc(listId), listId);
 		// すぐにデータベースへ書き込み、書き込めなかったときはここでエラーにする
 		cardRepository.flush();
+	}
+
+	/**
+	 * リストのカードを、送られた id の順に並べ直す（UC-09 カードを並び替える）。position を上から 0 から振り直す。
+	 * 「優先順位順」「期限順」の並べ方は画面で計算し、ここでは送られた順に並べるだけにする。
+	 *
+	 * 送られた id が、そのリストのカードすべてを過不足なく 1 回ずつ含んでいるかを確かめてから保存する。
+	 * 画面が古いまま（別の画面でカードを足した・消したなど）だと合わないので、そのときは 400 にして読み込み直してもらう。
+	 *
+	 * 同時に操作しても並び順が崩れないよう、移動・削除と同じく、先にカードの行、次にリストの行をロックする
+	 * （いつも「カード → リスト」の順でロックするので、2 つの操作がお互いを待ち続けることはない）。
+	 *
+	 * @throws NotFoundException 指定した id のリストがないとき
+	 * @throws BadRequestException 送られた id が、リストのカードと合わないとき
+	 */
+	@Transactional
+	public ReorderCardsResponse reorder(Long listId, ReorderCardsRequest request) {
+		if (!listRepository.existsById(listId)) {
+			throw new NotFoundException("指定したリストが見つかりません");
+		}
+		List<Card> locked = cardRepository.findWithLockByListIdOrderByIdAsc(listId);
+		listRepository.findWithLockById(listId)
+			.orElseThrow(() -> new NotFoundException("指定したリストが見つかりません"));
+
+		// リストをロックしたので、もうカードは出入りしない。カードをロックしてからリストをロックするまでの間に
+		// 出入りしていたら、ロックしていないカードを書き換えることになるので、並べ直さずに読み込み直してもらう
+		List<Card> cards = cardRepository.findByListIdOrderByPositionAsc(listId);
+		if (!ids(cards).equals(ids(locked))) {
+			throw new BadRequestException(MISMATCH_MESSAGE);
+		}
+
+		List<Long> cardIds = request.cardIds();
+		Set<Long> requested = new HashSet<>(cardIds);
+		if (requested.size() != cardIds.size()) {
+			throw new BadRequestException("同じカードが 2 回以上入っています");
+		}
+		if (!requested.equals(ids(cards))) {
+			throw new BadRequestException(MISMATCH_MESSAGE);
+		}
+
+		Map<Long, Card> byId = new HashMap<>();
+		cards.forEach(c -> byId.put(c.getId(), c));
+		renumber(cardIds.stream().map(byId::get).toList(), listId);
+		cardRepository.flush();
+
+		return new ReorderCardsResponse(
+				cardRepository.findByListIdOrderByPositionAsc(listId).stream().map(CardResponse::from).toList());
+	}
+
+	private static Set<Long> ids(List<Card> cards) {
+		Set<Long> ids = new HashSet<>();
+		cards.forEach(c -> ids.add(c.getId()));
+		return ids;
 	}
 
 	/** カードを、並べた順に 0 から番号を振り直して、そのリストに入れる。 */

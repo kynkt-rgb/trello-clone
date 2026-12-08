@@ -82,6 +82,7 @@ docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 --single-transaction -U
 | カードを編集する（タイトル・詳細・優先順位・期限を置き換える） | `PATCH /api/cards/{id}` |
 | カードを移動する（別のリストや、同じリストの中の別の位置へ） | `PUT /api/cards/{id}/move` |
 | カードを削除する（元には戻せない） | `DELETE /api/cards/{id}` |
+| カードを並び替える（リストのカードを送った id の順に並べ直す） | `PUT /api/lists/{listId}/card-order` |
 
 返すデータの形は [docs/data.md](../docs/data.md) の「4. API」を参照してください。
 
@@ -116,6 +117,19 @@ curl -i -X DELETE http://localhost:8080/api/cards/1
 
 データベースから行ごと消すので、元には戻せません。同じリストの残りのカードは、上に詰めて並び直します（`position` を 0 から振り直す）。
 カードがないときは 404 で、`{"message":"指定したカードが見つかりません"}` を返します。
+
+カードを並び替える例（リスト 1 のカードを、id 2 → 1 → 3 の順にする）:
+
+```sh
+curl -i -X PUT http://localhost:8080/api/lists/1/card-order \
+  -H 'Content-Type: application/json' \
+  -d '{"cardIds":[2,1,3]}'
+# HTTP/1.1 200
+# {"cards":[{"id":2,...,"position":0},{"id":1,...,"position":1},{"id":3,...,"position":2}]}
+```
+
+`cardIds` には、そのリストのカードの id すべてを、過不足なく 1 回ずつ入れます。
+足りない・多い・重複しているときは 400、リストがないときは 404 を返します。
 `docker compose down -v` にするとデータ置き場（ボリューム）も消え、データが全部なくなります。
 
 ## テスト
