@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { fetchBoard } from './api/board'
+import { createList } from './api/lists'
 import { createCard, deleteCard, moveCard, reorderCards, updateCard } from './api/cards'
 import styles from './App.module.css'
 import { toDateString } from './board/cardBadges'
@@ -23,6 +24,7 @@ type LoadState =
  * 「＋ 新規」から登録フォームを開き、カードをサーバー（データベース）に保存する（UC-02 カードを追加する）。
  * カードを押すと、そのカードの詳細ダイアログを開く（DL-02）。そこで書き換えて保存したり（UC-08 カードを編集する）、
  * 別のリストへ移したり（UC-04 カードを移動する）、確認してから消したりできる（UC-03 カードを削除する）。
+ * ボードの一番右の「＋ リストを追加」から、リストを増やせる（UC-05 リストを追加する）。
  * カードはドラッグ＆ドロップでも移せる。リストの「⇅」から、優先順位順・期限順に並べ直せる（UC-09 カードを並び替える）。
  */
 function App() {
@@ -150,6 +152,19 @@ function App() {
   }
 
   /**
+   * リストをサーバーに保存し、保存できたらボードの一番右に足す（UC-05 リストを追加する）。
+   * 失敗したときは Error をそのまま投げ、フォームにメッセージを出す（入力した名前は残る）。
+   */
+  async function addList(name: string) {
+    const saved = await createList(name)
+    setState((prev) =>
+      prev.status === 'success'
+        ? { status: 'success', board: { ...prev.board, lists: [...prev.board.lists, saved] } }
+        : prev,
+    )
+  }
+
+  /**
    * リストのカードを、選んだ並べ方で並べ直して保存する（UC-09 カードを並び替える）。
    * 先に画面を書き換えてから保存する（docs/screens.md 3-2）。保存できたら、サーバーが返した並びにそろえる。
    * 並べ直しても順番が変わらないときは、何も送らない。
@@ -237,6 +252,7 @@ function App() {
           onOpenCard={openCardDetail}
           onMoveCard={moveCardByDrag}
           onSortCards={sortListCards}
+          onAddList={addList}
         />
       )}
       {dialogOpen && state.status === 'success' && (

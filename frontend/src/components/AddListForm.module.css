@@ -1,0 +1,101 @@
+/* 「＋ リストを追加」ボタン。リストと同じ幅で、ボードの上に半透明で重ねる */
+.openButton {
+  flex-shrink: 0;
+  width: 272px;
+  padding: 12px;
+  border: none;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.24);
+  color: white;
+  font: inherit;
+  font-size: 14px;
+  font-weight: bold;
+  text-align: left;
+  cursor: pointer;
+}
+
+.openButton:hover {
+  background: rgba(255, 255, 255, 0.36);
+}
+
+.openButton:focus-visible {
+  outline: 2px solid white;
+}
+
+/* 入力中は、リストと同じ見た目の箱にする */
+.form {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 272px;
+  padding: 8px;
+  border-radius: 8px;
+  background: #ebecf0;
+}
+
+.input {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid #c1c7d0;
+  border-radius: 4px;
+  background: white;
+  font: inherit;
+  font-size: 14px;
+}
+
+.input:focus {
+  outline: 2px solid #0079bf;
+  border-color: transparent;
+}
+
+.input[aria-invalid='true'] {
+  border-color: #c9372c;
+}
+
+.error {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 4px;
+  background: #ffeceb;
+  color: #ae2e24;
+  font-size: 13px;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+.submit,
+.cancel {
+  padding: 6px 14px;
+  border: none;
+  border-radius: 4px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.submit {
+  background: #0079bf;
+  color: white;
+}
+
+.submit:hover:not(:disabled) {
+  background: #026aa7;
+}
+
+.cancel {
+  background: transparent;
+  color: #44546f;
+}
+
+.cancel:hover:not(:disabled) {
+  background: #dfe1e6;
+}
+
+.submit:disabled,
+.cancel:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
