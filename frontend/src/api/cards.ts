@@ -68,3 +68,25 @@ export async function deleteCard(id: number): Promise<void> {
     throw new Error(await errorMessage(response, 'カードを削除できませんでした'))
   }
 }
+
+/**
+ * リストのカードを、送った id の順に並べ直し、データベースに保存する（UC-09 カードを並び替える）。
+ * cardIds には、そのリストのカードの id すべてを、並べ終わった順（上から）に入れる。
+ * サーバーが返す、並べ直したリストのカード（上から順）を返す。
+ * 保存できなかったときは、画面にそのまま出せる日本語のメッセージで Error を投げる。
+ */
+export async function reorderCards(listId: number, cardIds: number[]): Promise<Card[]> {
+  const response = await request(`/api/lists/${listId}/card-order`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ cardIds }),
+  })
+  if (!response.ok) {
+    throw new Error(await errorMessage(response, 'カードを並び替えられませんでした'))
+  }
+  const body = await readJson<{ cards: Card[] }>(
+    response,
+    '並び替えたカードのデータを読み取れませんでした。',
+  )
+  return body.cards
+}

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Card, CardInput } from '../types'
-import { createCard, deleteCard, moveCard, updateCard } from './cards'
+import { createCard, deleteCard, moveCard, reorderCards, updateCard } from './cards'
 
 function mockFetch(impl: () => Promise<Response>) {
   const fetchMock = vi.fn(impl)
@@ -150,5 +150,39 @@ describe('deleteCard', () => {
     mockFetch(async () => new Response('', { status: 502 }))
 
     await expect(deleteCard(2)).rejects.toThrow('カードを削除できませんでした（エラー 502）。')
+  })
+})
+
+describe('reorderCards', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('PUT /api/lists/{listId}/card-order に id の順を送り、返ってきたカードの一覧を返す', async () => {
+    const cards: Card[] = [{ id: 2, listId: 1, position: 0, ...input }]
+    const fetchMock = mockFetch(async () => Response.json({ cards }))
+
+    await expect(reorderCards(1, [2])).resolves.toEqual(cards)
+    expect(fetchMock).toHaveBeenCalledWith('/api/lists/1/card-order', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cardIds: [2] }),
+    })
+  })
+
+  it('サーバーが { message } を返したら、そのメッセージで失敗する', async () => {
+    mockFetch(async () =>
+      Response.json({ message: '同じカードが 2 回以上入っています' }, { status: 400 }),
+    )
+
+    await expect(reorderCards(1, [2, 2])).rejects.toThrow('同じカードが 2 回以上入っています')
+  })
+
+  it('本文が JSON でないエラーなら、ステータスコード入りのメッセージで失敗する', async () => {
+    mockFetch(async () => new Response('', { status: 502 }))
+
+    await expect(reorderCards(1, [2])).rejects.toThrow(
+      'カードを並び替えられませんでした（エラー 502）。',
+    )
   })
 })

@@ -14,6 +14,7 @@ import { useState } from 'react'
 import { toDateString } from '../board/cardBadges'
 import { groupCardsByList } from '../board/groupCards'
 import { toMovePosition, type DropTarget } from '../board/moveCards'
+import type { SortKey } from '../board/sortCards'
 import type { Board as BoardData, Card } from '../types'
 import styles from './Board.module.css'
 import { CardPreview } from './CardItem'
@@ -28,6 +29,8 @@ type Props = {
    * position は、移すカードを抜いたあとの移動先のリストの並びで数える。今の場所と変わらないときは呼ばない。
    */
   onMoveCard: (card: Card, listId: number, position: number) => void
+  /** リストの「⇅」メニューで並べ方を選んだときに呼ぶ（UC-09 カードを並び替える） */
+  onSortCards: (listId: number, key: SortKey) => void
 }
 
 /**
@@ -39,7 +42,7 @@ type Props = {
  * - 落とせるのはリストの上だけ。リストの外で離したら、元の場所に戻る
  * - どのカードの前に入るかは、ポインターの高さと、そのリストのカードの真ん中の高さを比べて決める
  */
-export function Board({ board, onOpenCard, onMoveCard }: Props) {
+export function Board({ board, onOpenCard, onMoveCard, onSortCards }: Props) {
   const cardsByList = groupCardsByList(board.lists, board.cards)
   // 期限の印（今日・過ぎています）の判定に使う今日の日付。すべてのカードで同じ日付を使う
   const today = toDateString(new Date())
@@ -119,6 +122,7 @@ export function Board({ board, onOpenCard, onMoveCard }: Props) {
             onOpenCard={onOpenCard}
             isDropTarget={activeCard !== null && dropTarget?.listId === list.id}
             dropLineIndex={dropLineIndexOf(list.id)}
+            onSortCards={onSortCards}
           />
         ))}
       </main>

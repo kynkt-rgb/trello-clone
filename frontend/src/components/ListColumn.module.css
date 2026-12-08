@@ -6,9 +6,18 @@
   padding: 8px;
 }
 
+/* タイトルと「⇅」を横に並べる */
+.header {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
 .title {
+  flex: 1;
   font-size: 15px;
-  margin: 4px 6px 8px;
+  margin: 4px 6px 0;
   word-break: break-word; /* 長い名前も折り返す */
 }
 
