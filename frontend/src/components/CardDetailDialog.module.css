@@ -134,3 +134,35 @@
 .viewError {
   margin-bottom: 16px;
 }
+
+/* 見る表示の「削除」ボタン。「編集」から離して左端に置き、赤い文字で消す操作だと分かるようにする */
+.deleteButton {
+  margin-right: auto;
+  padding: 6px 14px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: #ae2e24;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.deleteButton:hover:not(:disabled) {
+  background: #ffeceb;
+}
+
+.deleteButton:focus-visible {
+  outline: 2px solid #0079bf;
+}
+
+.deleteButton:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* 削除の確認の文。長いタイトルも折り返す */
+.confirmText {
+  margin: 0 0 16px;
+  font-size: 14px;
+  word-break: break-word;
+}

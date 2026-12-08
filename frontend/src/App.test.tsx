@@ -812,3 +812,98 @@ describe('App（詳細ダイアログからカードを別のリストへ移す�
     expect(callsOf(fetchMock, 'PUT')).toHaveLength(0)
   })
 })
+
+describe('App（カードの削除）', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  /** GET /api/board にはボードを、DELETE /api/cards/{id} には deleteResponse を返す fetch の偽物 */
+  function mockApi(deleteResponse: () => Response) {
+    const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
+      if (input === '/api/board') return Response.json(board)
+      if (init?.method === 'DELETE') return deleteResponse()
+      throw new Error(`想定していない呼び出し: ${input}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    return fetchMock
+  }
+
+  function deleteCalls(fetchMock: ReturnType<typeof mockApi>) {
+    return fetchMock.mock.calls.filter(([, init]) => init?.method === 'DELETE')
+  }
+
+  function titlesIn(listName: string) {
+    return within(screen.getByRole('region', { name: listName }))
+      .getAllByRole('article')
+      .map((a) => a.querySelector('p')?.textContent)
+  }
+
+  /** カードの詳細を開いて「削除」を押し、確認の表示を返す */
+  async function openConfirm(title: string) {
+    render(<App />)
+    await userEvent.click(await screen.findByRole('button', { name: title }))
+    await userEvent.click(
+      within(screen.getByRole('dialog', { name: title })).getByRole('button', { name: '削除' }),
+    )
+    return screen.getByRole('dialog', { name: 'カードを削除しますか？' })
+  }
+
+  it('「削除」を押すと、すぐには消さずに確認を出す（フォーカスは「キャンセル」）', async () => {
+    const fetchMock = mockApi(() => new Response(null, { status: 204 }))
+
+    const dialog = await openConfirm('レポートを書く')
+
+    expect(dialog).toHaveTextContent('「レポートを書く」を削除します。削除すると元に戻せません。')
+    expect(within(dialog).getByRole('button', { name: 'キャンセル' })).toHaveFocus()
+    expect(deleteCalls(fetchMock)).toHaveLength(0)
+  })
+
+  it('「削除する」を押すと、サーバーで消してダイアログを閉じ、ボードからカードを消す', async () => {
+    const fetchMock = mockApi(() => new Response(null, { status: 204 }))
+
+    const dialog = await openConfirm('レポートを書く')
+    await userEvent.click(within(dialog).getByRole('button', { name: '削除する' }))
+
+    expect(deleteCalls(fetchMock)).toEqual([['/api/cards/2', { method: 'DELETE' }]])
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(titlesIn('やること')).toEqual(['買い物に行く', '部屋の掃除'])
+    expect(titlesIn('作業中')).toEqual(['アプリを作る', 'API の設計を見直す'])
+    // 消したカードには戻せないので、「＋ 新規」ボタンにフォーカスを移す
+    expect(screen.getByRole('button', { name: '＋ 新規' })).toHaveFocus()
+  })
+
+  it('「キャンセル」か Esc で、何も送らずに見る表示に戻る。確認中は外側を押しても閉じない', async () => {
+    const fetchMock = mockApi(() => new Response(null, { status: 204 }))
+
+    let dialog = await openConfirm('レポートを書く')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'キャンセル' }))
+    dialog = screen.getByRole('dialog', { name: 'レポートを書く' })
+    expect(within(dialog).getByRole('button', { name: '削除' })).toHaveFocus()
+
+    await userEvent.click(within(dialog).getByRole('button', { name: '削除' }))
+    await userEvent.keyboard('{Escape}')
+    dialog = screen.getByRole('dialog', { name: 'レポートを書く' })
+
+    await userEvent.click(within(dialog).getByRole('button', { name: '削除' }))
+    // ダイアログの外（暗い部分）を押しても閉じない
+    await userEvent.click(screen.getByRole('dialog').parentElement!)
+    expect(screen.getByRole('dialog', { name: 'カードを削除しますか？' })).toBeInTheDocument()
+
+    expect(deleteCalls(fetchMock)).toHaveLength(0)
+    expect(titlesIn('やること')).toEqual(['買い物に行く', 'レポートを書く', '部屋の掃除'])
+  })
+
+  it('消せなかったら、メッセージを出してカードを残す', async () => {
+    mockApi(() => Response.json({ message: '指定したカードが見つかりません' }, { status: 404 }))
+
+    const dialog = await openConfirm('レポートを書く')
+    await userEvent.click(within(dialog).getByRole('button', { name: '削除する' }))
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      '指定したカードが見つかりません',
+    )
+    expect(within(dialog).getByRole('button', { name: '削除する' })).toBeEnabled()
+    expect(titlesIn('やること')).toEqual(['買い物に行く', 'レポートを書く', '部屋の掃除'])
+  })
+})

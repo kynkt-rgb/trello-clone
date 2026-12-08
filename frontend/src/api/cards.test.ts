@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Card, CardInput } from '../types'
-import { createCard, moveCard, updateCard } from './cards'
+import { createCard, deleteCard, moveCard, updateCard } from './cards'
 
 function mockFetch(impl: () => Promise<Response>) {
   const fetchMock = vi.fn(impl)
@@ -123,5 +123,32 @@ describe('moveCard', () => {
     mockFetch(async () => new Response('', { status: 502 }))
 
     await expect(moveCard(2, 3, 0)).rejects.toThrow('カードを移動できませんでした（エラー 502）。')
+  })
+})
+
+describe('deleteCard', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('DELETE /api/cards/{id} を送る', async () => {
+    const fetchMock = mockFetch(async () => new Response(null, { status: 204 }))
+
+    await expect(deleteCard(2)).resolves.toBeUndefined()
+    expect(fetchMock).toHaveBeenCalledWith('/api/cards/2', { method: 'DELETE' })
+  })
+
+  it('サーバーが { message } を返したら、そのメッセージで失敗する', async () => {
+    mockFetch(async () =>
+      Response.json({ message: '指定したカードが見つかりません' }, { status: 404 }),
+    )
+
+    await expect(deleteCard(999)).rejects.toThrow('指定したカードが見つかりません')
+  })
+
+  it('本文が JSON でないエラーなら、ステータスコード入りのメッセージで失敗する', async () => {
+    mockFetch(async () => new Response('', { status: 502 }))
+
+    await expect(deleteCard(2)).rejects.toThrow('カードを削除できませんでした（エラー 502）。')
   })
 })
