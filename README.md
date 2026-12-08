@@ -139,7 +139,10 @@ URL はすべて `/api` から始まります。
 | 起動確認 | `GET /api/health` | できている |
 | ボードを読み込む | `GET /api/board` | できている |
 | カードを追加する | `POST /api/lists/{listId}/cards` | できている |
-| カードの削除・移動・編集・並び替え、リストの追加・名前変更・削除 | `POST /api/lists` など | これから作る |
+| カードを編集する | `PATCH /api/cards/{id}` | できている |
+| カードを移動する | `PUT /api/cards/{id}/move` | できている |
+| カードを削除する | `DELETE /api/cards/{id}` | できている（画面からはまだ消せない） |
+| カードの並び替え、リストの追加・名前変更・削除 | `POST /api/lists` など | これから作る |
 
 送るデータと返すデータの形は [データ設計の「4. API」](docs/data.md#4-api) を参照してください。
 

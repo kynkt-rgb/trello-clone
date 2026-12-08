@@ -1,6 +1,7 @@
 package com.example.trello.card;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -42,6 +43,13 @@ public class CardController {
 	@PutMapping("/cards/{id}/move")
 	public MoveCardResponse move(@PathVariable Long id, @Valid @RequestBody MoveCardRequest request) {
 		return cardService.move(id, request);
+	}
+
+	/** カードを消す（UC-03 カードを削除する）。消したら 204 No Content を返す（本文なし）。 */
+	@DeleteMapping("/cards/{id}")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void delete(@PathVariable Long id) {
+		cardService.delete(id);
 	}
 
 }

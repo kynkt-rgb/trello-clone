@@ -106,6 +106,31 @@ public class CardService {
 		return new MoveCardResponse(cards);
 	}
 
+	/**
+	 * カードをデータベースから消す（UC-03 カードを削除する）。物理削除なので元には戻せない。
+	 * 消したカードがあったリストの、残りのカードの position を 0 から振り直す。
+	 *
+	 * 同時に操作しても並び順が崩れないよう、移動（move）と同じく、先にカードの行、次にそのリストの行をロックする
+	 * （いつも同じ順でロックするので、2 つの操作がお互いを待ち続けることはない）。
+	 *
+	 * @throws NotFoundException 指定した id のカードがないとき
+	 */
+	@Transactional
+	public void delete(Long id) {
+		Card card = cardRepository.findWithLockById(id)
+			.orElseThrow(() -> new NotFoundException("指定したカードが見つかりません"));
+		Long listId = card.getListId();
+		listRepository.findWithLockById(listId)
+			.orElseThrow(() -> new NotFoundException("指定したリストが見つかりません"));
+
+		cardRepository.delete(card);
+		cardRepository.flush();
+
+		renumber(cardRepository.findByListIdOrderByPositionAsc(listId), listId);
+		// すぐにデータベースへ書き込み、書き込めなかったときはここでエラーにする
+		cardRepository.flush();
+	}
+
 	/** カードを、並べた順に 0 から番号を振り直して、そのリストに入れる。 */
 	private static void renumber(List<Card> cards, Long listId) {
 		for (int i = 0; i < cards.size(); i++) {
