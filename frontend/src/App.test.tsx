@@ -1351,3 +1351,103 @@ describe('App（リストの名前を変える）', () => {
     expect(fetchMock.mock.calls.filter(([input]) => input === '/api/board')).toHaveLength(2)
   })
 })
+
+describe('App（リストの削除）', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  /** GET /api/board にはボードを、DELETE /api/lists/{id} には deleteResponse を返す fetch の偽物 */
+  function mockApi(deleteResponse: () => Response) {
+    const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
+      if (input === '/api/board') return Response.json(board)
+      if (input.startsWith('/api/lists/') && init?.method === 'DELETE') return deleteResponse()
+      throw new Error(`想定していない呼び出し: ${input}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    return fetchMock
+  }
+
+  function deleteCalls(fetchMock: ReturnType<typeof mockApi>) {
+    return fetchMock.mock.calls.filter(([, init]) => init?.method === 'DELETE')
+  }
+
+  function listNames() {
+    return screen.getAllByRole('region').map((region) => region.getAttribute('aria-label'))
+  }
+
+  async function openConfirm(listName: string) {
+    render(<App />)
+    await userEvent.click(await screen.findByRole('button', { name: `「${listName}」を削除する` }))
+    return screen.getByRole('alertdialog', { name: 'リストを削除しますか？' })
+  }
+
+  it('「×」を押すと、リストの名前と消えるカードの枚数を出して確認する（フォーカスは「キャンセル」）', async () => {
+    const fetchMock = mockApi(() => new Response(null, { status: 204 }))
+
+    const dialog = await openConfirm('やること')
+
+    expect(dialog).toHaveAccessibleDescription(
+      '「やること」を削除します。中のカード 3 枚も一緒に消えます。削除すると元に戻せません。',
+    )
+    expect(within(dialog).getByRole('button', { name: 'キャンセル' })).toHaveFocus()
+    expect(deleteCalls(fetchMock)).toHaveLength(0)
+  })
+
+  it('カードがないリストでは、カードの枚数は出さない', async () => {
+    mockApi(() => new Response(null, { status: 204 }))
+
+    const dialog = await openConfirm('完了')
+
+    expect(dialog).toHaveAccessibleDescription('「完了」を削除します。削除すると元に戻せません。')
+  })
+
+  it('「削除する」を押すと、サーバーで消してダイアログを閉じ、リストと中のカードを消す', async () => {
+    const fetchMock = mockApi(() => new Response(null, { status: 204 }))
+
+    const dialog = await openConfirm('やること')
+    await userEvent.click(within(dialog).getByRole('button', { name: '削除する' }))
+
+    expect(deleteCalls(fetchMock)).toEqual([['/api/lists/1', { method: 'DELETE' }]])
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(listNames()).toEqual(['作業中', '完了'])
+    expect(screen.queryByRole('button', { name: '買い物に行く' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '＋ リストを追加' })).toHaveFocus()
+  })
+
+  it('「キャンセル」・Esc・外側のクリックで、何も送らずに閉じ、「×」にフォーカスを戻す', async () => {
+    const fetchMock = mockApi(() => new Response(null, { status: 204 }))
+
+    let dialog = await openConfirm('作業中')
+    const deleteButton = screen.getByRole('button', { name: '「作業中」を削除する' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'キャンセル' }))
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(deleteButton).toHaveFocus()
+
+    await userEvent.click(deleteButton)
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(deleteButton).toHaveFocus()
+
+    await userEvent.click(deleteButton)
+    dialog = screen.getByRole('alertdialog')
+    await userEvent.click(dialog.parentElement!)
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+
+    expect(deleteCalls(fetchMock)).toHaveLength(0)
+    expect(listNames()).toEqual(['やること', '作業中', '完了'])
+  })
+
+  it('消せなかったら、メッセージを出してリストを残す', async () => {
+    mockApi(() => Response.json({ message: '指定したリストが見つかりません' }, { status: 404 }))
+
+    const dialog = await openConfirm('作業中')
+    await userEvent.click(within(dialog).getByRole('button', { name: '削除する' }))
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      '指定したリストが見つかりません',
+    )
+    expect(within(dialog).getByRole('button', { name: '削除する' })).toBeEnabled()
+    expect(listNames()).toEqual(['やること', '作業中', '完了'])
+  })
+})

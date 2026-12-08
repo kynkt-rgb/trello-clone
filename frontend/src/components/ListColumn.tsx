@@ -23,12 +23,15 @@ type Props = {
   onSortCards: (listId: number, key: SortKey) => void
   /** タイトルを書き換えて決定したときに呼ぶ（UC-06 リストの名前を変える） */
   onRenameList: (listId: number, name: string) => void
+  /** タイトルの右の「×」を押したときに呼ぶ（UC-07 リストを削除する。確認ダイアログを出す） */
+  onDeleteList: (list: BoardList) => void
 }
 
 /**
  * リスト（列）1つ分。タイトルと、中のカードを上から並べる（docs/screens.md 2-2 No.2・No.3）。
  * リスト全体が、ドラッグしたカードを落とせる場所になる（カードが 0 枚でも落とせる）。
- * タイトルを押すと、名前を書き換えられる（No.3）。タイトルの右の「⇅」から、カードを優先順位順・期限順に並べ直せる（No.10・No.11）。カードが 2 枚より少ないときは押せない。
+ * タイトルを押すと、名前を書き換えられる（No.3）。右端の「×」で、確認してからリストを消せる（No.4）。
+ * タイトルの右の「⇅」から、カードを優先順位順・期限順に並べ直せる（No.10・No.11）。カードが 2 枚より少ないときは押せない。
  */
 export function ListColumn({
   list,
@@ -39,6 +42,7 @@ export function ListColumn({
   dropLineIndex,
   onSortCards,
   onRenameList,
+  onDeleteList,
 }: Props) {
   const { setNodeRef } = useDroppable({ id: `list-${list.id}`, data: { listId: list.id } })
   const dropLine = <div className={styles.dropLine} aria-hidden="true" />
@@ -58,6 +62,18 @@ export function ListColumn({
           disabled={cards.length < 2}
           onSort={(key) => onSortCards(list.id, key)}
         />
+        <button
+          type="button"
+          className={styles.deleteButton}
+          aria-label={`「${list.name}」を削除する`}
+          title="リストを削除"
+          aria-haspopup="dialog"
+          // 削除をやめたとき、このボタンを探してフォーカスを戻すための印
+          data-delete-list-id={list.id}
+          onClick={() => onDeleteList(list)}
+        >
+          ×
+        </button>
       </div>
       <div className={styles.cards}>
         {cards.map((card, i) => (

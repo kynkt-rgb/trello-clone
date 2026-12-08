@@ -166,3 +166,8 @@
   font-size: 14px;
   word-break: break-word;
 }
+
+/* 確認だけの小さなダイアログ（リスト削除の確認 DL-01） */
+.small {
+  max-width: 440px;
+}

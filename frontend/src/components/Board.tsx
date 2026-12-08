@@ -15,7 +15,7 @@ import { toDateString } from '../board/cardBadges'
 import { groupCardsByList } from '../board/groupCards'
 import { toMovePosition, type DropTarget } from '../board/moveCards'
 import type { SortKey } from '../board/sortCards'
-import type { Board as BoardData, Card } from '../types'
+import type { Board as BoardData, BoardList, Card } from '../types'
 import { AddListForm } from './AddListForm'
 import styles from './Board.module.css'
 import { CardPreview } from './CardItem'
@@ -36,6 +36,8 @@ type Props = {
   onAddList: (name: string) => Promise<void>
   /** リストのタイトルを書き換えて決定したときに呼ぶ（UC-06） */
   onRenameList: (listId: number, name: string) => void
+  /** リストの「×」を押したときに呼ぶ（UC-07） */
+  onDeleteList: (list: BoardList) => void
 }
 
 /**
@@ -54,6 +56,7 @@ export function Board({
   onSortCards,
   onAddList,
   onRenameList,
+  onDeleteList,
 }: Props) {
   const cardsByList = groupCardsByList(board.lists, board.cards)
   // 期限の印（今日・過ぎています）の判定に使う今日の日付。すべてのカードで同じ日付を使う
@@ -136,6 +139,7 @@ export function Board({
             dropLineIndex={dropLineIndexOf(list.id)}
             onSortCards={onSortCards}
             onRenameList={onRenameList}
+            onDeleteList={onDeleteList}
           />
         ))}
         <AddListForm onAdd={onAddList} />
