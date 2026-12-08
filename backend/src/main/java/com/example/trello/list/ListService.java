@@ -1,8 +1,12 @@
 package com.example.trello.list;
 
+import java.util.List;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.example.trello.card.Card;
+import com.example.trello.card.CardRepository;
 import com.example.trello.common.BadRequestException;
 import com.example.trello.common.NotFoundException;
 
@@ -14,8 +18,11 @@ public class ListService {
 
 	private final BoardListRepository listRepository;
 
-	public ListService(BoardListRepository listRepository) {
+	private final CardRepository cardRepository;
+
+	public ListService(BoardListRepository listRepository, CardRepository cardRepository) {
 		this.listRepository = listRepository;
+		this.cardRepository = cardRepository;
 	}
 
 	/**
@@ -50,6 +57,51 @@ public class ListService {
 		list.rename(name);
 		// すぐにデータベースへ書き込み、書き込めなかったときはここでエラーにする
 		return ListResponse.from(listRepository.saveAndFlush(list));
+	}
+
+	/**
+	 * リストを中のカードごと消す（UC-07 リストを削除する）。物理削除なので元には戻せない。
+	 * 中のカードは、データベースの ON DELETE CASCADE で一緒に消える。残りのリストの position を 0 から振り直す。
+	 *
+	 * 同時に操作しても待ち続けたり並び順が崩れたりしないよう、ほかの操作と同じ順番でロックする。
+	 * 1. 消すリストのカードの行（カードの移動・削除・並び替えと同じく、カード → リストの順にするため先に取る）
+	 * 2. lists テーブル（リストの追加と順番待ちにして、追加したリストの position とぶつからないようにする）
+	 * 3. すべてのリストの行を id の順に（カードの移動と同じ順）
+	 * カードをロックしてからリストをロックするまでの間にカードが出入りしていたら、ロックしていないカードを消すことになるので、
+	 * 消さずにもう一度試してもらう。
+	 *
+	 * @throws NotFoundException 指定した id のリストがないとき
+	 * @throws BadRequestException ロックしている間に、リストのカードが出入りしたとき
+	 */
+	@Transactional
+	public void delete(Long id) {
+		if (!listRepository.existsById(id)) {
+			throw new NotFoundException("指定したリストが見つかりません");
+		}
+		List<Card> lockedCards = cardRepository.findWithLockByListIdOrderByIdAsc(id);
+		listRepository.lockTable();
+		List<BoardList> lists = listRepository.findAllWithLockByOrderByIdAsc();
+		BoardList target = lists.stream()
+			.filter(l -> l.getId().equals(id))
+			.findFirst()
+			.orElseThrow(() -> new NotFoundException("指定したリストが見つかりません"));
+
+		List<Long> cardIds = cardRepository.findByListIdOrderByPositionAsc(id).stream().map(Card::getId).sorted().toList();
+		if (!cardIds.equals(lockedCards.stream().map(Card::getId).toList())) {
+			throw new BadRequestException("リストのカードが変わったため、削除できませんでした。もう一度お試しください");
+		}
+
+		listRepository.delete(target);
+		listRepository.flush();
+
+		List<BoardList> rest = lists.stream()
+			.filter(l -> !l.getId().equals(id))
+			.sorted((a, b) -> Integer.compare(a.getPosition(), b.getPosition()))
+			.toList();
+		for (int i = 0; i < rest.size(); i++) {
+			rest.get(i).moveTo(i);
+		}
+		listRepository.flush();
 	}
 
 	/**
