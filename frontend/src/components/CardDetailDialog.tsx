@@ -1,12 +1,4 @@
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type FormEvent,
-  type KeyboardEvent,
-  type MouseEvent,
-} from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
 import {
   cardToFormValues,
@@ -20,6 +12,7 @@ import styles from './CardDetailDialog.module.css'
 import formStyles from './CardForm.module.css'
 import { CardFormFields } from './CardFormFields'
 import { ListSelectField } from './ListSelectField'
+import { Modal } from './Modal'
 
 type Props = {
   card: Card
@@ -159,9 +152,7 @@ export function CardDetailDialog({ card, lists, today, onSave, onMove, onDelete,
     }
   }
 
-  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key !== 'Escape') return
-    event.stopPropagation()
+  function handleEscape() {
     if (saving) return
     // 編集中・削除の確認中の Esc は、やめて見る表示に戻るだけ（ダイアログは閉じない）
     if (editing) cancelEditing()
@@ -171,186 +162,179 @@ export function CardDetailDialog({ card, lists, today, onSave, onMove, onDelete,
 
   // 暗くなっている部分（ダイアログの外）を押したときだけ閉じる。
   // 編集中は、うっかり入力が消えないように閉じない。削除の確認中も、答えを選ぶまで閉じない
-  function handleBackdropClick(event: MouseEvent<HTMLDivElement>) {
-    if (event.target === event.currentTarget && !editing && !confirmingDelete && !saving) onClose()
+  function handleBackdropClick() {
+    if (!editing && !confirmingDelete && !saving) onClose()
   }
 
   return (
-    <div className={styles.backdrop} onClick={handleBackdropClick}>
-      <div
-        className={styles.dialog}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        onKeyDown={handleKeyDown}
-      >
-        <div className={styles.header}>
-          <h2 id={titleId} className={styles.heading}>
-            {editing ? 'カードを編集' : confirmingDelete ? 'カードを削除しますか？' : card.text}
-          </h2>
-          <button
-            type="button"
-            ref={closeButtonRef}
-            className={styles.close}
-            onClick={onClose}
-            aria-label="閉じる"
-            disabled={saving}
-            autoFocus
-          >
-            ×
-          </button>
-        </div>
-
-        {editing ? (
-          <form
-            className={formStyles.form}
-            onSubmit={(event) => void handleSubmit(event)}
-            noValidate
-          >
-            <ListSelectField lists={lists} value={listId} onChange={setListId} />
-
-            <CardFormFields
-              values={values}
-              onChange={setValues}
-              textInvalid={error === TEXT_REQUIRED_MESSAGE}
-            />
-
-            {error && (
-              <p className={formStyles.error} role="alert">
-                {error}
-              </p>
-            )}
-
-            <div className={formStyles.actions}>
-              <button
-                type="button"
-                className={formStyles.cancel}
-                onClick={cancelEditing}
-                disabled={saving}
-              >
-                キャンセル
-              </button>
-              <button type="submit" className={formStyles.submit} disabled={saving}>
-                {saving ? '保存中…' : '保存'}
-              </button>
-            </div>
-          </form>
-        ) : confirmingDelete ? (
-          <>
-            <p className={styles.confirmText}>
-              「{card.text}」を削除します。削除すると元に戻せません。
-            </p>
-            {error && (
-              <p className={`${formStyles.error} ${styles.viewError}`} role="alert">
-                {error}
-              </p>
-            )}
-            <div className={formStyles.actions}>
-              <button
-                type="button"
-                className={formStyles.cancel}
-                onClick={cancelDelete}
-                disabled={saving}
-                autoFocus
-              >
-                キャンセル
-              </button>
-              <button
-                type="button"
-                className={formStyles.danger}
-                onClick={() => void handleDelete()}
-                disabled={saving}
-              >
-                {saving ? '削除中…' : '削除する'}
-              </button>
-            </div>
-          </>
-        ) : (
-          <>
-            <dl className={styles.items}>
-              <div className={styles.item}>
-                <dt className={styles.label}>リスト</dt>
-                <dd className={styles.value}>{listName}</dd>
-              </div>
-              {lists.length > 1 && (
-                <div className={styles.item}>
-                  <dt className={styles.label}>移動</dt>
-                  <dd className={`${styles.value} ${styles.moveButtons}`}>
-                    {lists
-                      .filter((list) => list.id !== card.listId)
-                      .map((list) => (
-                        <button
-                          key={list.id}
-                          type="button"
-                          className={styles.moveButton}
-                          onClick={() => void handleMove(list.id)}
-                          disabled={saving}
-                        >
-                          {list.name}へ
-                        </button>
-                      ))}
-                  </dd>
-                </div>
-              )}
-              <div className={styles.item}>
-                <dt className={styles.label}>優先度</dt>
-                <dd className={styles.value}>
-                  {card.priority ? (
-                    <CardBadges priority={card.priority} due={null} today={today} />
-                  ) : (
-                    <span className={styles.none}>なし</span>
-                  )}
-                </dd>
-              </div>
-              <div className={styles.item}>
-                <dt className={styles.label}>期限</dt>
-                <dd className={styles.value}>
-                  {card.due ? (
-                    <CardBadges priority={null} due={card.due} today={today} fullDate />
-                  ) : (
-                    <span className={styles.none}>なし</span>
-                  )}
-                </dd>
-              </div>
-              <div className={styles.item}>
-                <dt className={styles.label}>詳細</dt>
-                <dd className={styles.value}>
-                  {card.description ? (
-                    <p className={styles.description}>{card.description}</p>
-                  ) : (
-                    <span className={styles.none}>なし</span>
-                  )}
-                </dd>
-              </div>
-            </dl>
-            {error && (
-              <p className={`${formStyles.error} ${styles.viewError}`} role="alert">
-                {error}
-              </p>
-            )}
-            <div className={formStyles.actions}>
-              <button
-                type="button"
-                ref={deleteButtonRef}
-                className={styles.deleteButton}
-                onClick={startConfirmingDelete}
-                disabled={saving}
-              >
-                削除
-              </button>
-              <button
-                type="button"
-                ref={editButtonRef}
-                className={formStyles.submit}
-                onClick={startEditing}
-                disabled={saving}
-              >
-                編集
-              </button>
-            </div>
-          </>
-        )}
+    <Modal
+      labelledBy={titleId}
+      className={styles.dialog}
+      onEscape={handleEscape}
+      onBackdropClick={handleBackdropClick}
+    >
+      <div className={styles.header}>
+        <h2 id={titleId} className={styles.heading}>
+          {editing ? 'カードを編集' : confirmingDelete ? 'カードを削除しますか？' : card.text}
+        </h2>
+        <button
+          type="button"
+          ref={closeButtonRef}
+          className={styles.close}
+          onClick={onClose}
+          aria-label="閉じる"
+          disabled={saving}
+          autoFocus
+        >
+          ×
+        </button>
       </div>
-    </div>
+
+      {editing ? (
+        <form className={formStyles.form} onSubmit={(event) => void handleSubmit(event)} noValidate>
+          <ListSelectField lists={lists} value={listId} onChange={setListId} />
+
+          <CardFormFields
+            values={values}
+            onChange={setValues}
+            textInvalid={error === TEXT_REQUIRED_MESSAGE}
+          />
+
+          {error && (
+            <p className={formStyles.error} role="alert">
+              {error}
+            </p>
+          )}
+
+          <div className={formStyles.actions}>
+            <button
+              type="button"
+              className={formStyles.cancel}
+              onClick={cancelEditing}
+              disabled={saving}
+            >
+              キャンセル
+            </button>
+            <button type="submit" className={formStyles.submit} disabled={saving}>
+              {saving ? '保存中…' : '保存'}
+            </button>
+          </div>
+        </form>
+      ) : confirmingDelete ? (
+        <>
+          <p className={styles.confirmText}>
+            「{card.text}」を削除します。削除すると元に戻せません。
+          </p>
+          {error && (
+            <p className={`${formStyles.error} ${styles.viewError}`} role="alert">
+              {error}
+            </p>
+          )}
+          <div className={formStyles.actions}>
+            <button
+              type="button"
+              className={formStyles.cancel}
+              onClick={cancelDelete}
+              disabled={saving}
+              autoFocus
+            >
+              キャンセル
+            </button>
+            <button
+              type="button"
+              className={formStyles.danger}
+              onClick={() => void handleDelete()}
+              disabled={saving}
+            >
+              {saving ? '削除中…' : '削除する'}
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <dl className={styles.items}>
+            <div className={styles.item}>
+              <dt className={styles.label}>リスト</dt>
+              <dd className={styles.value}>{listName}</dd>
+            </div>
+            {lists.length > 1 && (
+              <div className={styles.item}>
+                <dt className={styles.label}>移動</dt>
+                <dd className={`${styles.value} ${styles.moveButtons}`}>
+                  {lists
+                    .filter((list) => list.id !== card.listId)
+                    .map((list) => (
+                      <button
+                        key={list.id}
+                        type="button"
+                        className={styles.moveButton}
+                        onClick={() => void handleMove(list.id)}
+                        disabled={saving}
+                      >
+                        {list.name}へ
+                      </button>
+                    ))}
+                </dd>
+              </div>
+            )}
+            <div className={styles.item}>
+              <dt className={styles.label}>優先度</dt>
+              <dd className={styles.value}>
+                {card.priority ? (
+                  <CardBadges priority={card.priority} due={null} today={today} />
+                ) : (
+                  <span className={styles.none}>なし</span>
+                )}
+              </dd>
+            </div>
+            <div className={styles.item}>
+              <dt className={styles.label}>期限</dt>
+              <dd className={styles.value}>
+                {card.due ? (
+                  <CardBadges priority={null} due={card.due} today={today} fullDate />
+                ) : (
+                  <span className={styles.none}>なし</span>
+                )}
+              </dd>
+            </div>
+            <div className={styles.item}>
+              <dt className={styles.label}>詳細</dt>
+              <dd className={styles.value}>
+                {card.description ? (
+                  <p className={styles.description}>{card.description}</p>
+                ) : (
+                  <span className={styles.none}>なし</span>
+                )}
+              </dd>
+            </div>
+          </dl>
+          {error && (
+            <p className={`${formStyles.error} ${styles.viewError}`} role="alert">
+              {error}
+            </p>
+          )}
+          <div className={formStyles.actions}>
+            <button
+              type="button"
+              ref={deleteButtonRef}
+              className={styles.deleteButton}
+              onClick={startConfirmingDelete}
+              disabled={saving}
+            >
+              削除
+            </button>
+            <button
+              type="button"
+              ref={editButtonRef}
+              className={formStyles.submit}
+              onClick={startEditing}
+              disabled={saving}
+            >
+              編集
+            </button>
+          </div>
+        </>
+      )}
+    </Modal>
   )
 }

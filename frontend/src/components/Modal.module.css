@@ -1,0 +1,29 @@
+/*
+  <dialog> 要素そのもの。画面いっぱいの透明な板にして、白い箱（中身）を上のほうの真ん中に置く。
+  箱のまわりの透明な部分を押すと、<dialog> 要素が押されたことになる（外側のクリックとして扱う）
+*/
+.dialog {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 60px 16px;
+  border: none;
+  background: transparent;
+  overflow-y: auto; /* 箱が画面より高いときはスクロールできる */
+}
+
+.dialog[open] {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+}
+
+/* 後ろのボードを少し暗くする */
+.dialog::backdrop {
+  background: rgba(0, 0, 0, 0.5);
+}

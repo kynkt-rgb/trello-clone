@@ -464,7 +464,7 @@ describe('App（カードの詳細ダイアログ）', () => {
     const dialog = screen.getByRole('dialog', { name: 'レポートを書く' })
     await userEvent.click(within(dialog).getByText('リスト'))
     expect(dialog).toBeInTheDocument()
-    await userEvent.click(dialog.parentElement!)
+    await userEvent.click(dialog)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(cardButton).toHaveFocus()
   })
@@ -635,7 +635,7 @@ describe('App（カードの編集）', () => {
     let dialog = await startEditing()
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'タイトル（必須）' }), 'あ')
     // 編集中に外側（暗い部分）を押しても閉じない
-    await userEvent.click(dialog.parentElement!)
+    await userEvent.click(dialog)
     expect(within(dialog).getByRole('textbox', { name: 'タイトル（必須）' })).toHaveValue(
       'レポートを書くあ',
     )
@@ -887,7 +887,7 @@ describe('App（カードの削除）', () => {
 
     await userEvent.click(within(dialog).getByRole('button', { name: '削除' }))
     // ダイアログの外（暗い部分）を押しても閉じない
-    await userEvent.click(screen.getByRole('dialog').parentElement!)
+    await userEvent.click(screen.getByRole('dialog'))
     expect(screen.getByRole('dialog', { name: 'カードを削除しますか？' })).toBeInTheDocument()
 
     expect(deleteCalls(fetchMock)).toHaveLength(0)
@@ -1431,7 +1431,7 @@ describe('App（リストの削除）', () => {
 
     await userEvent.click(deleteButton)
     dialog = screen.getByRole('alertdialog')
-    await userEvent.click(dialog.parentElement!)
+    await userEvent.click(dialog)
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
 
     expect(deleteCalls(fetchMock)).toHaveLength(0)
@@ -1612,5 +1612,45 @@ describe('App（リストの「＋ カードを追加」）', () => {
       screen.getByRole('textbox', { name: '「やること」に追加するカードのタイトル' }),
     ).toHaveValue('')
     expect(postCalls(fetchMock)).toHaveLength(0)
+  })
+})
+
+describe('App（ダイアログの開き方）', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  it('3 つのダイアログはどれも showModal() で開き（後ろのボードを押せなくする）、閉じたら close() する', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json(board)),
+    )
+    const showModal = vi.spyOn(HTMLDialogElement.prototype, 'showModal')
+    const close = vi.spyOn(HTMLDialogElement.prototype, 'close')
+    render(<App />)
+
+    // DL-03 カードの新規登録フォーム
+    await userEvent.click(await screen.findByRole('button', { name: '＋ 新規' }))
+    expect(screen.getByRole('dialog', { name: 'カードを登録' })).toHaveAttribute('open')
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    // DL-02 カードの詳細ダイアログ
+    await userEvent.click(screen.getByRole('button', { name: 'レポートを書く' }))
+    expect(screen.getByRole('dialog', { name: 'レポートを書く' })).toHaveAttribute('open')
+    await userEvent.click(screen.getByRole('button', { name: '閉じる' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    // DL-01 リスト削除の確認ダイアログ
+    await userEvent.click(screen.getByRole('button', { name: '「完了」を削除する' }))
+    expect(screen.getByRole('alertdialog', { name: 'リストを削除しますか？' })).toHaveAttribute(
+      'open',
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'キャンセル' }))
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+
+    expect(showModal).toHaveBeenCalledTimes(3)
+    expect(close).toHaveBeenCalledTimes(3)
   })
 })
