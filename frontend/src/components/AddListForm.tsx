@@ -1,11 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { listNameError, NAME_REQUIRED_MESSAGE, NAME_TOO_LONG_MESSAGE } from '../board/listName'
 import styles from './AddListForm.module.css'
-
-/** 名前が空のときに出すメッセージ（サーバーのメッセージとそろえる） */
-const NAME_REQUIRED_MESSAGE = 'リストの名前を入力してください'
-
-/** リストの名前の長さの上限（docs/data.md「6. 入力のチェック」） */
-const NAME_MAX_LENGTH = 100
 
 type Props = {
   /**
@@ -52,12 +47,13 @@ export function AddListForm({ onAdd }: Props) {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (saving) return
-    const trimmed = name.trim()
-    if (trimmed === '') {
-      setError(NAME_REQUIRED_MESSAGE)
+    const invalid = listNameError(name)
+    if (invalid !== null) {
+      setError(invalid)
       inputRef.current?.focus()
       return
     }
+    const trimmed = name.trim()
 
     setError(null)
     setSaving(true)
@@ -111,8 +107,7 @@ export function AddListForm({ onAdd }: Props) {
         onChange={(event) => setName(event.target.value)}
         placeholder="リストの名前"
         aria-label="リストの名前"
-        aria-invalid={error === NAME_REQUIRED_MESSAGE}
-        maxLength={NAME_MAX_LENGTH}
+        aria-invalid={error === NAME_REQUIRED_MESSAGE || error === NAME_TOO_LONG_MESSAGE}
         autoFocus
       />
       {error && (

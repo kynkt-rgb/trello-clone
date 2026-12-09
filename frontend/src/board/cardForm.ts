@@ -1,11 +1,14 @@
 import type { Card, CardInput, Priority } from '../types'
+import { countChars } from './textLength'
 
 /** 入力できる文字数の上限（docs/data.md「6. 入力のチェック」とサーバーのチェックに合わせる） */
 export const TEXT_MAX_LENGTH = 500
 export const DESCRIPTION_MAX_LENGTH = 2000
 
-/** タイトルが空のときに出すメッセージ */
+/** 送れないときに出すメッセージ（サーバーのメッセージとそろえる） */
 export const TEXT_REQUIRED_MESSAGE = 'タイトルを入力してください'
+export const TEXT_TOO_LONG_MESSAGE = `タイトルは${TEXT_MAX_LENGTH}文字以内で入力してください`
+export const DESCRIPTION_TOO_LONG_MESSAGE = `詳細は${DESCRIPTION_MAX_LENGTH}文字以内で入力してください`
 
 /**
  * カードの入力欄の中身（新規登録フォームと、詳細ダイアログの編集で使う）。
@@ -33,13 +36,22 @@ export function cardToFormValues(card: Card): CardFormValues {
 }
 
 /**
- * 入力欄の中身を、サーバーに送る形にする。
- * タイトルと詳細は前後の空白を取り除き、空（空白だけ）の詳細・優先順位・期限は null（設定なし）にする。
- * タイトルが空（空白だけ）なら送れないので null を返す。
+ * 入力欄の中身をチェックし、送れないときはそのメッセージを返す。送れるときは null。
+ * 長さは、前後の空白を取り除いたあとの文字の数で数える（絵文字なども 1 文字）。
  */
-export function formValuesToCardInput(values: CardFormValues): CardInput | null {
+export function cardFormError(values: CardFormValues): string | null {
+  if (values.text.trim() === '') return TEXT_REQUIRED_MESSAGE
+  if (countChars(values.text) > TEXT_MAX_LENGTH) return TEXT_TOO_LONG_MESSAGE
+  if (countChars(values.description) > DESCRIPTION_MAX_LENGTH) return DESCRIPTION_TOO_LONG_MESSAGE
+  return null
+}
+
+/**
+ * 入力欄の中身を、サーバーに送る形にする（先に cardFormError でチェックしておく）。
+ * タイトルと詳細は前後の空白を取り除き、空（空白だけ）の詳細・優先順位・期限は null（設定なし）にする。
+ */
+export function formValuesToCardInput(values: CardFormValues): CardInput {
   const text = values.text.trim()
-  if (text === '') return null
   const description = values.description.trim()
   return {
     text,
