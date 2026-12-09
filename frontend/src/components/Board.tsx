@@ -87,11 +87,14 @@ export function Board({
   // つかんでいるリストと、何番目のリストの前に入るか（UC-11）
   const [activeList, setActiveList] = useState<BoardList | null>(null)
   const [listDropIndex, setListDropIndex] = useState<number | null>(null)
+  // つかんだリストの高さ。入る位置に出す枠を同じ高さにする
+  const [activeListHeight, setActiveListHeight] = useState(0)
 
   function handleDragStart(event: DragStartEvent) {
     const list = event.active.data.current?.list as BoardList | undefined
     if (list) {
       setActiveList(list)
+      setActiveListHeight(listHeightOf(list.id))
       return
     }
     setActiveCard((event.active.data.current?.card as Card | undefined) ?? null)
@@ -139,14 +142,16 @@ export function Board({
     return position === null ? null : dropTarget.index
   }
 
-  /** リストの青い縦線を出す位置。落としても今の場所と変わらないときは出さない */
+  /** リストの白い枠を出す位置。落としても今の場所と変わらないときは出さない */
   const listLineIndex =
     activeList &&
     listDropIndex !== null &&
     toListMovePosition(board.lists, activeList.id, listDropIndex) !== null
       ? listDropIndex
       : null
-  const listDropLine = <div className={styles.listDropLine} aria-hidden="true" />
+  const listDropSlot = (
+    <div className={styles.listDropSlot} style={{ height: activeListHeight }} aria-hidden="true" />
+  )
 
   // 画面読み上げソフトに伝える文（dnd-kit のままだと英語で id を読むので、カードとリストの名前で日本語にする）
   const listName = (listId: unknown) => board.lists.find((l) => l.id === listId)?.name ?? ''
@@ -194,7 +199,7 @@ export function Board({
       <main className={styles.board}>
         {board.lists.map((list, i) => (
           <Fragment key={list.id}>
-            {listLineIndex === i && listDropLine}
+            {listLineIndex === i && listDropSlot}
             <ListColumn
               list={list}
               cards={cardsByList.get(list.id) ?? []}
@@ -210,7 +215,7 @@ export function Board({
             />
           </Fragment>
         ))}
-        {listLineIndex === board.lists.length && listDropLine}
+        {listLineIndex === board.lists.length && listDropSlot}
         <AddListForm onAdd={onAddList} buttonRef={focusTargetRefs?.addListButton} />
       </main>
       <DragOverlay>
@@ -253,4 +258,9 @@ function listDropIndexOf(event: DragMoveEvent | DragEndEvent): number {
     if (rect.left + rect.width / 2 < pointerX) index++
   })
   return index
+}
+
+/** 画面に出ているリストの高さ。ドラッグを始めたときに測り、入る位置の枠を同じ高さにする */
+function listHeightOf(listId: number): number {
+  return document.querySelector(`[data-list-id="${listId}"]`)?.getBoundingClientRect().height ?? 0
 }
