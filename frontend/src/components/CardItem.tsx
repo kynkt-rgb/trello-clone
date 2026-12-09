@@ -1,4 +1,5 @@
 import { useDraggable } from '@dnd-kit/core'
+import type { Ref } from 'react'
 import type { Card } from '../types'
 import { CardBadges } from './CardBadges'
 import styles from './CardItem.module.css'
@@ -9,6 +10,8 @@ type Props = {
   today: string
   /** カードを押したときに呼ぶ */
   onOpen: (card: Card) => void
+  /** タイトルのボタンに付ける ref（詳細ダイアログを閉じたとき、ここにフォーカスを戻す） */
+  buttonRef?: Ref<HTMLButtonElement>
 }
 
 /**
@@ -23,7 +26,7 @@ type Props = {
  * カードはつかんで動かせる（UC-04 カードを移動する）。少しも動かさずに離したときは、ふつうのクリックとして詳細を開く。
  * ドラッグ中は、元の場所のカードを半透明にする（ポインターについて動くのは Board の DragOverlay の CardPreview）。
  */
-export function CardItem({ card, today, onOpen }: Props) {
+export function CardItem({ card, today, onOpen, buttonRef }: Props) {
   // attributes（role="button" など）は付けない。カードは article のままにし、キーボードではタイトルのボタンで詳細を開く
   const { setNodeRef, listeners, isDragging } = useDraggable({ id: card.id, data: { card } })
 
@@ -38,8 +41,7 @@ export function CardItem({ card, today, onOpen }: Props) {
           type="button"
           className={styles.open}
           aria-haspopup="dialog"
-          // ダイアログを閉じたとき、このボタンを探してフォーカスを戻すための印（カードが別のリストへ移っても探せる）
-          data-card-id={card.id}
+          ref={buttonRef}
           onClick={() => onOpen(card)}
         >
           {card.text}
@@ -51,7 +53,7 @@ export function CardItem({ card, today, onOpen }: Props) {
 }
 
 /** ドラッグ中にポインターについて動く、カードの見た目だけの写し（押せない） */
-export function CardPreview({ card, today }: Omit<Props, 'onOpen'>) {
+export function CardPreview({ card, today }: Pick<Props, 'card' | 'today'>) {
   return (
     <article className={`${styles.card} ${styles.preview}`} aria-hidden="true">
       <p className={styles.text}>{card.text}</p>
@@ -61,7 +63,7 @@ export function CardPreview({ card, today }: Omit<Props, 'onOpen'>) {
 }
 
 /** タイトルの下の部分（詳細と、優先順位・期限の印） */
-function CardBody({ card, today }: Omit<Props, 'onOpen'>) {
+function CardBody({ card, today }: Pick<Props, 'card' | 'today'>) {
   return (
     <>
       {card.description && <p className={styles.description}>{card.description}</p>}

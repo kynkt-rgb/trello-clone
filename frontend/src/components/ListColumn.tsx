@@ -1,6 +1,7 @@
 import { useDroppable } from '@dnd-kit/core'
 import { Fragment } from 'react'
 import type { SortKey } from '../board/sortCards'
+import type { FocusTargetRefs } from '../hooks/useFocusTargets'
 import type { BoardList, Card, CardInput } from '../types'
 import { AddCardForm } from './AddCardForm'
 import { CardItem } from './CardItem'
@@ -14,6 +15,8 @@ type Props = {
   cards: Card[]
   /** 今日の日付（"2026-12-10" の形） */
   today: string
+  /** フォーカスの戻り先として、カードのボタンと「×」に付ける ref */
+  focusTargetRefs?: FocusTargetRefs
   /** カードを押したときに呼ぶ（詳細ダイアログを開く） */
   onOpenCard: (card: Card) => void
   /** ドラッグ中に、このリストへカードを落とそうとしているとき true（リストに色を付ける） */
@@ -41,6 +44,7 @@ export function ListColumn({
   list,
   cards,
   today,
+  focusTargetRefs,
   onOpenCard,
   isDropTarget,
   dropLineIndex,
@@ -73,8 +77,7 @@ export function ListColumn({
           aria-label={`「${list.name}」を削除する`}
           title="リストを削除"
           aria-haspopup="dialog"
-          // 削除をやめたとき、このボタンを探してフォーカスを戻すための印
-          data-delete-list-id={list.id}
+          ref={focusTargetRefs?.deleteListButton(list.id)}
           onClick={() => onDeleteList(list)}
         >
           ×
@@ -84,7 +87,12 @@ export function ListColumn({
         {cards.map((card, i) => (
           <Fragment key={card.id}>
             {dropLineIndex === i && dropLine}
-            <CardItem card={card} today={today} onOpen={onOpenCard} />
+            <CardItem
+              card={card}
+              today={today}
+              onOpen={onOpenCard}
+              buttonRef={focusTargetRefs?.cardButton(card.id)}
+            />
           </Fragment>
         ))}
         {dropLineIndex === cards.length && dropLine}

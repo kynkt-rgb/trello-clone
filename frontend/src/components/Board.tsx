@@ -15,6 +15,7 @@ import { toDateString } from '../board/cardBadges'
 import { groupCardsByList } from '../board/groupCards'
 import { toMovePosition, type DropTarget } from '../board/moveCards'
 import type { SortKey } from '../board/sortCards'
+import type { FocusTargetRefs } from '../hooks/useFocusTargets'
 import type { Board as BoardData, BoardList, Card, CardInput } from '../types'
 import { AddListForm } from './AddListForm'
 import styles from './Board.module.css'
@@ -23,6 +24,8 @@ import { ListColumn } from './ListColumn'
 
 type Props = {
   board: BoardData
+  /** ダイアログを閉じたあとのフォーカスの戻り先として、カードのボタン・リストの「×」・「＋ リストを追加」に付ける ref */
+  focusTargetRefs?: FocusTargetRefs
   /** カードを押したときに呼ぶ（詳細ダイアログを開く） */
   onOpenCard: (card: Card) => void
   /**
@@ -53,6 +56,7 @@ type Props = {
  */
 export function Board({
   board,
+  focusTargetRefs,
   onOpenCard,
   onMoveCard,
   onSortCards,
@@ -137,6 +141,7 @@ export function Board({
             list={list}
             cards={cardsByList.get(list.id) ?? []}
             today={today}
+            focusTargetRefs={focusTargetRefs}
             onOpenCard={onOpenCard}
             isDropTarget={activeCard !== null && dropTarget?.listId === list.id}
             dropLineIndex={dropLineIndexOf(list.id)}
@@ -146,7 +151,7 @@ export function Board({
             onAddCard={onAddCard}
           />
         ))}
-        <AddListForm onAdd={onAddList} />
+        <AddListForm onAdd={onAddList} buttonRef={focusTargetRefs?.addListButton} />
       </main>
       <DragOverlay>{activeCard && <CardPreview card={activeCard} today={today} />}</DragOverlay>
     </DndContext>
