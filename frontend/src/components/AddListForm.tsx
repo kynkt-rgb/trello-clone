@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+  type RefCallback,
+} from 'react'
 import { listNameError, NAME_REQUIRED_MESSAGE, NAME_TOO_LONG_MESSAGE } from '../board/listName'
 import styles from './AddListForm.module.css'
 
@@ -8,6 +15,8 @@ type Props = {
    * 保存に失敗したら Error を投げる（そのメッセージをフォームに出す）。
    */
   onAdd: (name: string) => Promise<void>
+  /** 「＋ リストを追加」ボタンに付ける ref（リストを消したあと、ここにフォーカスを移す） */
+  buttonRef?: RefCallback<HTMLButtonElement>
 }
 
 /**
@@ -15,7 +24,7 @@ type Props = {
  * 押すと名前の入力欄と「追加」「キャンセル」に変わる。Enter か「追加」で一番右にリストを作る。
  * 続けて追加できるよう、作ったあとも入力欄は開いたまま空にする。Esc か「キャンセル」で閉じる。
  */
-export function AddListForm({ onAdd }: Props) {
+export function AddListForm({ onAdd, buttonRef }: Props) {
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -81,10 +90,11 @@ export function AddListForm({ onAdd }: Props) {
     return (
       <button
         type="button"
-        ref={openButtonRef}
+        ref={(button) => {
+          openButtonRef.current = button
+          buttonRef?.(button)
+        }}
         className={styles.openButton}
-        // リストを消したあと、このボタンを探してフォーカスを移すための印
-        data-add-list-button
         onClick={() => setOpen(true)}
       >
         ＋ リストを追加
