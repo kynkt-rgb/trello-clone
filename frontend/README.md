@@ -50,9 +50,15 @@ Vitest と React Testing Library を使います。ブラウザの代わりに j
 
 ```sh
 npm run lint          # ESLint で書き方をチェック
+npm run typecheck     # TypeScript の型をチェック
 npm run format        # Prettier で整形（ファイルを書き換える）
 npm run format:check  # 整形が必要なファイルがないかだけ確認
 ```
+
+ESLint は、typescript-eslint の型の情報を使うルール（`recommendedTypeChecked`）も使います。
+await し忘れた Promise や、`async` の関数をそのまま `onClick` などに渡しているところを見つけます
+（待たなくてよいときは `onClick={() => void handleDelete()}` のように `void` を付けます）。
+Pull Request では GitHub Actions（`.github/workflows/ci.yml`）でも、lint・整形・型・テスト・ビルドが動きます。
 
 ## 公開用のファイルを作る
 
