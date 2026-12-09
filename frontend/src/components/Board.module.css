@@ -5,3 +5,14 @@
   padding: 20px;
   overflow-x: auto; /* リストが多いと横スクロールできる */
 }
+
+/* リストをドラッグしているとき、リストが入る位置に出す青い縦線（UC-11）。
+   左右の負の margin で、線を足してもリストの位置がずれないようにする */
+.listDropLine {
+  align-self: stretch;
+  flex-shrink: 0;
+  width: 4px;
+  margin: 0 -8px;
+  border-radius: 2px;
+  background: #0c66e4;
+}

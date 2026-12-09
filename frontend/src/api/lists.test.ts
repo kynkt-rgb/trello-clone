@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createList, deleteList, updateList } from './lists'
+import { createList, deleteList, reorderLists, updateList } from './lists'
 
 function mockFetch(impl: () => Promise<Response>) {
   const fetchMock = vi.fn(impl)
@@ -101,5 +101,39 @@ describe('deleteList', () => {
     mockFetch(async () => new Response('', { status: 502 }))
 
     await expect(deleteList(2)).rejects.toThrow('リストを削除できませんでした（エラー 502）。')
+  })
+})
+
+describe('reorderLists', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('PUT /api/board/list-order に並べ終わった順の id を送り、並べ直したリストを返す', async () => {
+    const lists = [
+      { id: 3, name: '完了', position: 0 },
+      { id: 1, name: 'やること', position: 1 },
+    ]
+    const fetchMock = mockFetch(async () => Response.json({ lists }))
+
+    await expect(reorderLists([3, 1])).resolves.toEqual(lists)
+    expect(fetchMock).toHaveBeenCalledWith('/api/board/list-order', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ listIds: [3, 1] }),
+    })
+  })
+
+  it('サーバーが { message } を返したら、そのメッセージで失敗する', async () => {
+    mockFetch(async () =>
+      Response.json(
+        { message: '並べるリストが、ボードのリストと合っていません。' },
+        { status: 400 },
+      ),
+    )
+
+    await expect(reorderLists([1])).rejects.toThrow(
+      '並べるリストが、ボードのリストと合っていません。',
+    )
   })
 })

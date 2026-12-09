@@ -1,4 +1,4 @@
-import { useDroppable } from '@dnd-kit/core'
+import { useDraggable, useDroppable } from '@dnd-kit/core'
 import { Fragment } from 'react'
 import type { SortKey } from '../board/sortCards'
 import type { FocusTargetRefs } from '../hooks/useFocusTargets'
@@ -39,6 +39,8 @@ type Props = {
  * タイトルを押すと、名前を書き換えられる（No.3）。右端の「×」で、確認してからリストを消せる（No.4）。
  * タイトルの右の「⇅」から、カードを優先順位順・期限順に並べ直せる（No.10・No.11）。カードが 2 枚より少ないときは押せない。
  * 一番下の「＋ カードを追加」から、このリストの一番下にカードを作れる（No.7）。
+ * タイトルの部分（タイトル・「⇅」・「×」の並び）をつかむと、リストごと左右に動かせる（No.2、UC-11）。
+ * 5px 以上動かしたらドラッグを始めるので、少しも動かさずに離せば、ふつうのクリックになる。
  */
 export function ListColumn({
   list,
@@ -53,18 +55,31 @@ export function ListColumn({
   onDeleteList,
   onAddCard,
 }: Props) {
-  const { setNodeRef } = useDroppable({ id: `list-${list.id}`, data: { listId: list.id } })
+  const { setNodeRef: setDropRef } = useDroppable({
+    id: `list-${list.id}`,
+    data: { listId: list.id },
+  })
+  // リストのドラッグ（UC-11）。つかめるのはタイトルの部分だけ（カードのドラッグとぶつからないように）
+  const {
+    setNodeRef: setDragRef,
+    setActivatorNodeRef,
+    listeners,
+    isDragging,
+  } = useDraggable({ id: `list-drag-${list.id}`, data: { list } })
   const dropLine = <div className={styles.dropLine} aria-hidden="true" />
 
   return (
     <section
-      ref={setNodeRef}
-      className={`${styles.list} ${isDropTarget ? styles.dropTarget : ''}`}
+      ref={(node) => {
+        setDropRef(node)
+        setDragRef(node)
+      }}
+      className={`${styles.list} ${isDropTarget ? styles.dropTarget : ''} ${isDragging ? styles.dragging : ''}`}
       aria-label={list.name}
-      // ドラッグ中に、どのカードの前に入るかを計算するとき、このリストのカードを探す印
+      // ドラッグ中に、どのカード（どのリスト）の前に入るかを計算するとき、このリストを探す印
       data-list-id={list.id}
     >
-      <div className={styles.header}>
+      <div className={styles.header} ref={setActivatorNodeRef} {...listeners}>
         <ListTitle name={list.name} onRename={(name) => onRenameList(list.id, name)} />
         <SortMenu
           listName={list.name}
@@ -99,5 +114,18 @@ export function ListColumn({
       </div>
       <AddCardForm listName={list.name} onAdd={(card) => onAddCard(list.id, card)} />
     </section>
+  )
+}
+
+/** リストをドラッグしている間、ポインターについて動くリストの写し（タイトルだけ。押せない） */
+export function ListPreview({ list }: { list: BoardList }) {
+  return (
+    <div className={`${styles.list} ${styles.preview}`} aria-hidden="true">
+      <div className={styles.header}>
+        <h2 className={styles.title}>
+          <span className={styles.previewTitle}>{list.name}</span>
+        </h2>
+      </div>
+    </div>
   )
 }

@@ -81,6 +81,8 @@ export function ListTitle({ name, onRename }: Props) {
           onBlur={() => finish(true)}
           onFocus={(event) => event.target.select()}
           aria-label="リストの新しい名前"
+          // 入力欄の中で文字を選ぶためにドラッグしても、リストのドラッグを始めないようにする
+          onPointerDown={(event) => event.stopPropagation()}
           aria-invalid={error !== null}
           autoFocus
         />
