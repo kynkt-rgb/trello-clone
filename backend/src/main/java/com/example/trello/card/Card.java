@@ -3,6 +3,10 @@ package com.example.trello.card;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.SourceType;
+import org.hibernate.annotations.UpdateTimestamp;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -35,26 +39,30 @@ public class Card {
 	@Column(length = 2000)
 	private String description;
 
-	/** 優先順位。"high"・"medium"・"low" のどれか。設定していなければ null。 */
+	/** 優先順位。設定していなければ null。データベースには "high"・"medium"・"low" で入れる（{@link PriorityConverter}）。 */
 	@Column(length = 10)
-	private String priority;
+	private Priority priority;
 
 	/** 期限。設定していなければ null。 */
 	private LocalDate due;
 
-	@Column(name = "created_at", nullable = false, insertable = false, updatable = false)
+	/** 作った日時。作るときにデータベースの時計で入れる。 */
+	@CreationTimestamp(source = SourceType.DB)
+	@Column(name = "created_at", nullable = false, updatable = false)
 	private OffsetDateTime createdAt;
 
-	@Column(name = "updated_at", nullable = false, insertable = false)
+	/** 最後に変えた日時。作るときと、中身が変わって保存するときに、データベースの時計で入れる。 */
+	@UpdateTimestamp(source = SourceType.DB)
+	@Column(name = "updated_at", nullable = false)
 	private OffsetDateTime updatedAt;
 
 	protected Card() {
 	}
 
 	/**
-	 * 新しいカードを作る。id・作った日時・最後に変えた日時はデータベースが入れる。
+	 * 新しいカードを作る。id はデータベースが、作った日時・最後に変えた日時は保存するときに入る。
 	 */
-	public Card(Long listId, String text, String description, int position, String priority, LocalDate due) {
+	public Card(Long listId, String text, String description, int position, Priority priority, LocalDate due) {
 		this.listId = listId;
 		this.text = text;
 		this.description = description;
@@ -64,20 +72,19 @@ public class Card {
 	}
 
 	/**
-	 * タイトル・詳細・優先順位・期限を書き換え、最後に変えた日時を今にする（UC-08 カードを編集する）。
+	 * タイトル・詳細・優先順位・期限を書き換える（UC-08 カードを編集する）。最後に変えた日時は保存するときに入る。
 	 * 入っているリストと並び順は変えない。
 	 */
-	public void update(String text, String description, String priority, LocalDate due) {
+	public void update(String text, String description, Priority priority, LocalDate due) {
 		this.text = text;
 		this.description = description;
 		this.priority = priority;
 		this.due = due;
-		this.updatedAt = OffsetDateTime.now();
 	}
 
 	/**
 	 * 入っているリストと並び順を変える（UC-04 カードを移動する）。
-	 * 本当に変わったときだけ、最後に変えた日時を今にする（並び順を振り直しただけで動かなかったカードは変えない）。
+	 * 本当に変わったときだけ書き換える。変わらなければ保存されないので、最後に変えた日時も変わらない（並び順を振り直しただけで動かなかったカード）。
 	 */
 	public void placeAt(Long listId, int position) {
 		if (this.listId.equals(listId) && this.position == position) {
@@ -85,7 +92,6 @@ public class Card {
 		}
 		this.listId = listId;
 		this.position = position;
-		this.updatedAt = OffsetDateTime.now();
 	}
 
 	public Long getId() {
@@ -108,7 +114,7 @@ public class Card {
 		return description;
 	}
 
-	public String getPriority() {
+	public Priority getPriority() {
 		return priority;
 	}
 

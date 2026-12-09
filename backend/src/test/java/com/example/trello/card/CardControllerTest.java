@@ -9,6 +9,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -156,6 +158,41 @@ class CardControllerTest {
 				""")
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.message").value("優先順位は high・medium・low のどれかにしてください"));
+	}
+
+	/** 優先順位は小文字の "high"・"medium"・"low" だけ。大文字・空の文字・数（enum の何番目か）などは受け付けない。 */
+	@ParameterizedTest
+	@ValueSource(strings = { "\"HIGH\"", "\"High\"", "\"\"", "0", "1", "true", "{}", "[]" })
+	void rejectsPriorityOtherThanDefinedValues(String priority) throws Exception {
+		postCard(1, "{ \"text\": \"タイトル\", \"priority\": " + priority + " }")
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.message").value("優先順位は high・medium・low のどれかにしてください"));
+
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM cards WHERE text = 'タイトル'", Integer.class)).isZero();
+	}
+
+	@Test
+	void savesEachPriorityAsLowercaseName() throws Exception {
+		for (String priority : new String[] { "high", "medium", "low" }) {
+			postCard(1, "{ \"text\": \"" + priority + "\", \"priority\": \"" + priority + "\" }")
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.priority").value(priority));
+		}
+
+		assertThat(jdbc.queryForList("SELECT priority FROM cards WHERE text = priority ORDER BY id", String.class))
+			.containsExactly("high", "medium", "low");
+	}
+
+	@Test
+	void setsCreatedAtAndUpdatedAtToSameDatabaseTime() throws Exception {
+		postCard(1, """
+				{ "text": "日時の確認" }
+				""").andExpect(status().isCreated());
+
+		// どちらもデータベースの時計（トランザクションの開始時刻）で入る
+		assertThat(jdbc.queryForObject("""
+				SELECT created_at = updated_at AND created_at = now() FROM cards WHERE text = '日時の確認'""",
+				Boolean.class)).isTrue();
 	}
 
 	@Test

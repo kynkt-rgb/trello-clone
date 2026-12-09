@@ -12,6 +12,10 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
+import com.example.trello.card.Priority;
+
+import tools.jackson.databind.exc.MismatchedInputException;
+
 /**
  * API のエラーを、docs/data.md の「エラーのとき」の形（{@code { "message": "..." }}）にそろえて返す。
  * 個別に受けていない例外も、最後の {@link #handleOther(Exception)} で同じ形にする。
@@ -34,10 +38,13 @@ public class ApiExceptionHandler {
 		return new ErrorResponse(message);
 	}
 
-	/** JSON として読めない、期限が正しい日付でない、など。 */
+	/** JSON として読めない、優先順位が決まった値でない、期限が正しい日付でない、など。 */
 	@ExceptionHandler(HttpMessageNotReadableException.class)
 	@ResponseStatus(HttpStatus.BAD_REQUEST)
 	public ErrorResponse handleNotReadable(HttpMessageNotReadableException e) {
+		if (e.getCause() instanceof MismatchedInputException mismatch && mismatch.getTargetType() == Priority.class) {
+			return new ErrorResponse("優先順位は high・medium・low のどれかにしてください");
+		}
 		return new ErrorResponse("送られたデータの形が正しくありません（期限は 2026-12-10 の形の日付にしてください）");
 	}
 
