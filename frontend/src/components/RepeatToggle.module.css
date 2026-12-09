@@ -1,0 +1,29 @@
+/* 「↻ 毎日繰り返す」の切り替えボタン（docs/screens.md 2-2 No.19） */
+.toggle {
+  align-self: flex-start;
+  padding: 5px 12px;
+  border: 1px solid #c1c7d0;
+  border-radius: 4px;
+  background: white;
+  color: #44546f;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.toggle:hover {
+  background: #f1f2f4;
+}
+
+.toggle:focus-visible {
+  outline: 2px solid #0079bf;
+  outline-offset: 1px;
+}
+
+/* オンのとき。ボードのカードの「↻ 毎日」の印と同じ青 */
+.toggle[aria-pressed='true'] {
+  border-color: #0055cc;
+  background: #e9f2ff;
+  color: #0055cc;
+  font-weight: bold;
+}

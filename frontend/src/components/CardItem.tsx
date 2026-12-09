@@ -67,7 +67,7 @@ function CardBody({ card, today }: Pick<Props, 'card' | 'today'>) {
   return (
     <>
       {card.description && <p className={styles.description}>{card.description}</p>}
-      <CardBadges priority={card.priority} due={card.due} today={today} />
+      <CardBadges priority={card.priority} due={card.due} repeat={card.repeat} today={today} />
     </>
   )
 }

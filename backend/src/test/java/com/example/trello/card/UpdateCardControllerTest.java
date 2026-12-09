@@ -101,6 +101,20 @@ class UpdateCardControllerTest {
 	}
 
 	@Test
+	void updatesRepeatAndTurnsItOffWhenOmitted() throws Exception {
+		patchCard(2, """
+				{ "text": "レポートを書く", "repeat": true }
+				""").andExpect(status().isOk()).andExpect(jsonPath("$.repeat").value(true));
+		assertThat(jdbc.queryForObject("SELECT repeat FROM cards WHERE id = 2", Boolean.class)).isTrue();
+
+		// 送らなかったら、ほかの項目と同じく「設定なし」（繰り返さない）になる
+		patchCard(2, """
+				{ "text": "レポートを書く" }
+				""").andExpect(status().isOk()).andExpect(jsonPath("$.repeat").value(false));
+		assertThat(jdbc.queryForObject("SELECT repeat FROM cards WHERE id = 2", Boolean.class)).isFalse();
+	}
+
+	@Test
 	void doesNotChangeOtherCards() throws Exception {
 		patchCard(2, """
 				{ "text": "変えたカード" }

@@ -1,10 +1,13 @@
 package com.example.trello.card;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
 
 import jakarta.persistence.LockModeType;
 
@@ -32,5 +35,38 @@ public interface CardRepository extends JpaRepository<Card, Long> {
 	 */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	List<Card> findWithLockByListIdOrderByIdAsc(Long listId);
+
+	/**
+	 * いくつかのリストに入っているカードを id の小さい順に取り出し、トランザクションが終わるまでその行をロックする。
+	 * 繰り返しのカードを戻すとき（「完了」と「やること」の 2 つのリスト）に使う。
+	 */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	List<Card> findWithLockByListIdInOrderByIdAsc(Collection<Long> listIds);
+
+	/**
+	 * カードの「今のリストに入った日時」（list_entered_at）を、データベースの時計で今にする。
+	 * 書き込む前に、ほかの変更をデータベースへ書き出しておく（flushAutomatically）。
+	 */
+	@Modifying(flushAutomatically = true)
+	@Query(value = "UPDATE cards SET list_entered_at = now() WHERE id IN (:ids)", nativeQuery = true)
+	void touchListEnteredAt(Collection<Long> ids);
+
+	/**
+	 * そのリストにある、戻す時期が来た繰り返しのカードの id を、上から順に返す（UC-10）。
+	 * 「繰り返す」がオンで、今のリストに入った日付が今日より前（どちらも日本時間）のカード。
+	 */
+	@Query(value = REPEATING_CARDS_TO_RETURN + " ORDER BY position", nativeQuery = true)
+	List<Long> findRepeatingCardIdsToReturn(Long listId);
+
+	/** そのリストに、戻す時期が来た繰り返しのカードがあるか（UC-10）。ないときはロックせずに済ませるために使う。 */
+	@Query(value = "SELECT EXISTS (" + REPEATING_CARDS_TO_RETURN + ")", nativeQuery = true)
+	boolean existsRepeatingCardToReturn(Long listId);
+
+	/** 戻す時期が来た繰り返しのカードを探す SQL（並び順は付けない）。日付は日本時間で比べる。 */
+	String REPEATING_CARDS_TO_RETURN = """
+			SELECT id FROM cards
+			WHERE list_id = :listId
+			  AND repeat
+			  AND (list_entered_at AT TIME ZONE 'Asia/Tokyo')::date < (now() AT TIME ZONE 'Asia/Tokyo')::date""";
 
 }

@@ -41,7 +41,7 @@ type Props = {
 
 /**
  * カードの詳細ダイアログ（docs/screens.md DL-02）。
- * 開いたときは、タイトル・リスト・優先度・期限・詳細（全文）を見る表示。
+ * 開いたときは、タイトル・リスト・優先度・期限・繰り返し・詳細（全文）を見る表示。
  * 「編集」を押すと入力欄に変わり、書き換えて「保存」するとサーバー（データベース）に保存する（UC-08 カードを編集する）。
  * 見る表示の「作業中へ」などのボタンか、編集でリストを選ぶと、別のリストの一番下へ移す（UC-04 カードを移動する）。
  * 見る表示の「削除」を押すと確認の表示に変わり、「削除する」でカードを消す（UC-03 カードを削除する）。
@@ -291,6 +291,16 @@ export function CardDetailDialog({ card, lists, today, onSave, onMove, onDelete,
                   <CardBadges priority={null} due={card.due} today={today} fullDate />
                 ) : (
                   <span className={styles.none}>なし</span>
+                )}
+              </dd>
+            </div>
+            <div className={styles.item}>
+              <dt className={styles.label}>繰り返し</dt>
+              <dd className={styles.value}>
+                {card.repeat ? (
+                  '毎日（「完了」に入れると、次の日に「やること」へ戻る）'
+                ) : (
+                  <span className={styles.none}>しない</span>
                 )}
               </dd>
             </div>

@@ -6,6 +6,7 @@ import {
 } from '../board/cardForm'
 import styles from './CardForm.module.css'
 import { PriorityButtons } from './PriorityButtons'
+import { RepeatToggle } from './RepeatToggle'
 
 type Props = {
   values: CardFormValues
@@ -15,7 +16,7 @@ type Props = {
 }
 
 /**
- * カードのタイトル・詳細・優先度・期限の入力欄（docs/screens.md DL-02・DL-03）。
+ * カードのタイトル・詳細・優先度・期限・繰り返すかの入力欄（docs/screens.md DL-02・DL-03）。
  * 新規登録フォームと、詳細ダイアログの編集で同じものを使う。開いたらタイトル欄にカーソルを入れる。
  */
 export function CardFormFields({ values, onChange, error }: Props) {
@@ -68,6 +69,8 @@ export function CardFormFields({ values, onChange, error }: Props) {
           />
         </label>
       </div>
+
+      <RepeatToggle value={values.repeat} onChange={(repeat) => set('repeat', repeat)} />
     </>
   )
 }

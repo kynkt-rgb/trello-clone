@@ -20,10 +20,18 @@ export type CardFormValues = {
   priority: Priority | ''
   /** "2026-12-10" の形。設定なしは '' */
   due: string
+  /** 毎日繰り返すか */
+  repeat: boolean
 }
 
 /** 何も入っていない入力欄（新規登録フォームを開いたとき） */
-export const EMPTY_CARD_FORM: CardFormValues = { text: '', description: '', priority: '', due: '' }
+export const EMPTY_CARD_FORM: CardFormValues = {
+  text: '',
+  description: '',
+  priority: '',
+  due: '',
+  repeat: false,
+}
 
 /** 今のカードの内容を入れた入力欄（編集を始めたとき）。null は '' にする */
 export function cardToFormValues(card: Card): CardFormValues {
@@ -32,6 +40,7 @@ export function cardToFormValues(card: Card): CardFormValues {
     description: card.description ?? '',
     priority: card.priority ?? '',
     due: card.due ?? '',
+    repeat: card.repeat,
   }
 }
 
@@ -58,5 +67,6 @@ export function formValuesToCardInput(values: CardFormValues): CardInput {
     description: description === '' ? null : description,
     priority: values.priority === '' ? null : values.priority,
     due: values.due === '' ? null : values.due,
+    repeat: values.repeat,
   }
 }

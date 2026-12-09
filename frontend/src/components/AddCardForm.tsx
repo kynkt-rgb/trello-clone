@@ -9,12 +9,13 @@ import {
 import type { CardInput, Priority } from '../types'
 import styles from './AddCardForm.module.css'
 import { PriorityButtons } from './PriorityButtons'
+import { RepeatToggle } from './RepeatToggle'
 
 type Props = {
   /** リストの名前（入力欄の読み上げに使う） */
   listName: string
   /**
-   * 「追加」を押したときに呼ぶ（タイトルは前後の空白を取り除いたもの。優先度は選んだもの。詳細・期限は「設定なし」）。
+   * 「追加」を押したときに呼ぶ（タイトルは前後の空白を取り除いたもの。優先度・繰り返すかは選んだもの。詳細・期限は「設定なし」）。
    * 保存に失敗したら Error を投げる（そのメッセージをフォームに出す）。
    */
   onAdd: (card: CardInput) => Promise<void>
@@ -22,14 +23,15 @@ type Props = {
 
 /**
  * リストの一番下の「＋ カードを追加」（docs/screens.md 2-2 No.7、UC-02 カードを追加する）。
- * 押すと、タイトルの入力欄・優先度のボタン（はじめは「なし」）・「追加」ボタンに変わり、入力欄にカーソルが入る。
- * Enter か「追加」で、選んだ優先度で、このリストの一番下にカードを作って閉じる。Esc で何もせずに閉じる。
+ * 押すと、タイトルの入力欄・優先度のボタン（はじめは「なし」）・「↻ 毎日繰り返す」（はじめはオフ）・「追加」ボタンに変わり、入力欄にカーソルが入る。
+ * Enter か「追加」で、選んだ優先度・繰り返しで、このリストの一番下にカードを作って閉じる。Esc で何もせずに閉じる。
  * 閉じたら「＋ カードを追加」ボタンにフォーカスを戻す。
  */
 export function AddCardForm({ listName, onAdd }: Props) {
   const [open, setOpen] = useState(false)
   const [text, setText] = useState('')
   const [priority, setPriority] = useState<Priority | ''>('')
+  const [repeat, setRepeat] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -46,13 +48,14 @@ export function AddCardForm({ listName, onAdd }: Props) {
     setOpen(false)
     setText('')
     setPriority('')
+    setRepeat(false)
     setError(null)
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (saving) return
-    const values = { ...EMPTY_CARD_FORM, text, priority }
+    const values = { ...EMPTY_CARD_FORM, text, priority, repeat }
     const invalid = cardFormError(values)
     if (invalid !== null) {
       setError(invalid)
@@ -113,6 +116,7 @@ export function AddCardForm({ listName, onAdd }: Props) {
         autoFocus
       />
       <PriorityButtons value={priority} onChange={setPriority} />
+      <RepeatToggle value={repeat} onChange={setRepeat} />
       {error && (
         <p className={styles.error} role="alert">
           {error}

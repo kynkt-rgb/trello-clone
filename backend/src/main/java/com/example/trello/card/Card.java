@@ -46,6 +46,14 @@ public class Card {
 	/** 期限。設定していなければ null。 */
 	private LocalDate due;
 
+	/**
+	 * 毎日繰り返すか（UC-10）。true なら、「完了」に入れた次の日に「やること」へ戻す（{@link RepeatingCardService}）。
+	 * 今のリストに入った日時（list_entered_at 列）は、ここでは持たない。作るときはデータベースの DEFAULT で、
+	 * 別のリストへ移したときは {@link CardRepository#touchListEnteredAt} で、データベースの時計で入れる。
+	 */
+	@Column(nullable = false)
+	private boolean repeat;
+
 	/** 作った日時。作るときにデータベースの時計で入れる。 */
 	@CreationTimestamp(source = SourceType.DB)
 	@Column(name = "created_at", nullable = false, updatable = false)
@@ -62,24 +70,27 @@ public class Card {
 	/**
 	 * 新しいカードを作る。id はデータベースが、作った日時・最後に変えた日時は保存するときに入る。
 	 */
-	public Card(Long listId, String text, String description, int position, Priority priority, LocalDate due) {
+	public Card(Long listId, String text, String description, int position, Priority priority, LocalDate due,
+			boolean repeat) {
 		this.listId = listId;
 		this.text = text;
 		this.description = description;
 		this.position = position;
 		this.priority = priority;
 		this.due = due;
+		this.repeat = repeat;
 	}
 
 	/**
-	 * タイトル・詳細・優先順位・期限を書き換える（UC-08 カードを編集する）。最後に変えた日時は保存するときに入る。
+	 * タイトル・詳細・優先順位・期限・繰り返すかを書き換える（UC-08 カードを編集する）。最後に変えた日時は保存するときに入る。
 	 * 入っているリストと並び順は変えない。
 	 */
-	public void update(String text, String description, Priority priority, LocalDate due) {
+	public void update(String text, String description, Priority priority, LocalDate due, boolean repeat) {
 		this.text = text;
 		this.description = description;
 		this.priority = priority;
 		this.due = due;
+		this.repeat = repeat;
 	}
 
 	/**
@@ -120,6 +131,10 @@ public class Card {
 
 	public LocalDate getDue() {
 		return due;
+	}
+
+	public boolean isRepeat() {
+		return repeat;
 	}
 
 	public OffsetDateTime getCreatedAt() {
