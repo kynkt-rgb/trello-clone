@@ -4,9 +4,8 @@ import {
   TEXT_TOO_LONG_MESSAGE,
   type CardFormValues,
 } from '../board/cardForm'
-import { PRIORITY_LABELS } from '../board/cardBadges'
-import type { Priority } from '../types'
 import styles from './CardForm.module.css'
+import { PriorityButtons } from './PriorityButtons'
 
 type Props = {
   values: CardFormValues
@@ -55,21 +54,9 @@ export function CardFormFields({ values, onChange, error }: Props) {
       </label>
 
       <div className={styles.row}>
-        <label className={styles.field}>
-          <span className={styles.label}>優先度</span>
-          <select
-            className={styles.input}
-            value={values.priority}
-            onChange={(e) => set('priority', e.target.value as Priority | '')}
-          >
-            <option value="">なし</option>
-            {(Object.keys(PRIORITY_LABELS) as Priority[]).map((p) => (
-              <option key={p} value={p}>
-                {PRIORITY_LABELS[p]}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className={styles.field}>
+          <PriorityButtons value={values.priority} onChange={(p) => set('priority', p)} />
+        </div>
 
         <label className={styles.field}>
           <span className={styles.label}>期限</span>

@@ -255,7 +255,7 @@ describe('App（カードの新規登録）', () => {
       ' 牛乳を買う ',
     )
     await userEvent.type(within(dialog).getByRole('textbox', { name: '詳細' }), '低脂肪のもの')
-    await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: '優先度' }), '高')
+    await userEvent.click(within(dialog).getByRole('radio', { name: '高' }))
     await userEvent.type(within(dialog).getByLabelText('期限'), '2026-12-24')
     await userEvent.click(within(dialog).getByRole('button', { name: '登録' }))
 
@@ -515,7 +515,7 @@ describe('App（カードの編集）', () => {
     expect(title).toHaveValue('レポートを書く')
     expect(title).toHaveFocus()
     expect(within(dialog).getByRole('textbox', { name: '詳細' })).toHaveValue('')
-    expect(within(dialog).getByRole('combobox', { name: '優先度' })).toHaveValue('high')
+    expect(within(dialog).getByRole('radio', { name: '高' })).toBeChecked()
     expect(within(dialog).getByLabelText('期限')).toHaveValue('2026-12-03')
   })
 
@@ -536,7 +536,7 @@ describe('App（カードの編集）', () => {
     await userEvent.clear(title)
     await userEvent.type(title, ' レポートを仕上げる ')
     await userEvent.type(within(dialog).getByRole('textbox', { name: '詳細' }), '図を 2 枚入れる')
-    await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: '優先度' }), '低')
+    await userEvent.click(within(dialog).getByRole('radio', { name: '低' }))
     const due = within(dialog).getByLabelText('期限')
     await userEvent.clear(due)
     await userEvent.type(due, '2026-12-24')
@@ -589,7 +589,7 @@ describe('App（カードの編集）', () => {
     )
 
     const dialog = await startEditing()
-    await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: '優先度' }), 'なし')
+    await userEvent.click(within(dialog).getByRole('radio', { name: 'なし' }))
     await userEvent.clear(within(dialog).getByLabelText('期限'))
     await userEvent.click(within(dialog).getByRole('button', { name: '保存' }))
 
@@ -804,7 +804,7 @@ describe('App（詳細ダイアログからカードを別のリストへ移す�
 
     const dialog = await openDetail('レポートを書く')
     await userEvent.click(within(dialog).getByRole('button', { name: '編集' }))
-    await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: '優先度' }), '低')
+    await userEvent.click(within(dialog).getByRole('radio', { name: '低' }))
     await userEvent.click(within(dialog).getByRole('button', { name: '保存' }))
 
     await screen.findByRole('dialog', { name: 'レポートを書く' })
@@ -1547,6 +1547,57 @@ describe('App（リストの「＋ カードを追加」）', () => {
       screen.queryByRole('textbox', { name: /に追加するカードのタイトル/ }),
     ).not.toBeInTheDocument()
     expect(await addButtonOf('作業中')).toHaveFocus()
+  })
+
+  it('優先度のボタンで選んだ優先度で作る。次に開いたときは「なし」に戻っている', async () => {
+    const fetchMock = mockApi(created)
+    render(<App />)
+
+    await userEvent.click(await addButtonOf('作業中'))
+    const list = screen.getByRole('region', { name: '作業中' })
+    const group = within(list).getByRole('group', { name: '優先度' })
+    expect(
+      within(group)
+        .getAllByRole('radio')
+        .map((r) => r.closest('label')?.textContent),
+    ).toEqual(['なし', '高', '中', '低'])
+    expect(within(group).getByRole('radio', { name: 'なし' })).toBeChecked()
+
+    await userEvent.type(
+      within(list).getByRole('textbox', { name: '「作業中」に追加するカードのタイトル' }),
+      '急ぎの仕事',
+    )
+    await userEvent.click(within(group).getByRole('radio', { name: '高' }))
+    expect(within(group).getByRole('radio', { name: '高' })).toBeChecked()
+    expect(within(group).getByRole('radio', { name: 'なし' })).not.toBeChecked()
+    await userEvent.click(within(list).getByRole('button', { name: '追加' }))
+
+    const card = (await screen.findByRole('button', { name: '急ぎの仕事' })).closest('article')!
+    expect(within(card).getByText('高')).toBeInTheDocument()
+    const body = JSON.parse(postCalls(fetchMock)[0][1]?.body as string) as Record<string, unknown>
+    expect(body).toEqual({ text: '急ぎの仕事', description: null, priority: 'high', due: null })
+
+    await userEvent.click(await addButtonOf('作業中'))
+    expect(
+      within(screen.getByRole('region', { name: '作業中' })).getByRole('radio', { name: 'なし' }),
+    ).toBeChecked()
+  })
+
+  it('優先度はキーボードでも選べる（Tab でボタンに移り、矢印キーで選ぶ）', async () => {
+    const fetchMock = mockApi(created)
+    render(<App />)
+
+    await userEvent.click(await addButtonOf('やること'))
+    await userEvent.keyboard('買い物')
+    await userEvent.tab()
+    expect(screen.getByRole('radio', { name: 'なし' })).toHaveFocus()
+    await userEvent.keyboard('{ArrowRight}{ArrowRight}')
+    expect(screen.getByRole('radio', { name: '中' })).toBeChecked()
+    await userEvent.keyboard('{Enter}')
+
+    expect(await screen.findByRole('button', { name: '買い物' })).toBeInTheDocument()
+    const body = JSON.parse(postCalls(fetchMock)[0][1]?.body as string) as Record<string, unknown>
+    expect(body.priority).toBe('medium')
   })
 
   it('「追加」ボタンでも作れる', async () => {
