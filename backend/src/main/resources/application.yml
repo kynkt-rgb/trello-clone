@@ -14,6 +14,11 @@ spring:
       # テーブルは Flyway の SQL ファイルだけで作る。Hibernate は形が合っているかの確認のみ
       ddl-auto: validate
     open-in-view: false
+  jackson:
+    datatype:
+      enum:
+        # 優先順位などの enum に数（0・1 など。何番目か）が送られてきても受け付けない。決まった文字だけにする
+        fail-on-numbers-for-enums: true
 
 server:
   port: 8080

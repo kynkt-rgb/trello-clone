@@ -2,6 +2,10 @@ package com.example.trello.list;
 
 import java.time.OffsetDateTime;
 
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.SourceType;
+import org.hibernate.annotations.UpdateTimestamp;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -27,10 +31,14 @@ public class BoardList {
 	@Column(nullable = false)
 	private int position;
 
-	@Column(name = "created_at", nullable = false, insertable = false, updatable = false)
+	/** 作った日時。作るときにデータベースの時計で入れる。 */
+	@CreationTimestamp(source = SourceType.DB)
+	@Column(name = "created_at", nullable = false, updatable = false)
 	private OffsetDateTime createdAt;
 
-	@Column(name = "updated_at", nullable = false, insertable = false)
+	/** 最後に変えた日時。作るときと、中身が変わって保存するときに、データベースの時計で入れる。 */
+	@UpdateTimestamp(source = SourceType.DB)
+	@Column(name = "updated_at", nullable = false)
 	private OffsetDateTime updatedAt;
 
 	protected BoardList() {
@@ -41,19 +49,17 @@ public class BoardList {
 		this.position = position;
 	}
 
-	/** 名前を書き換え、最後に変えた日時を今にする（並び順は変えない）。 */
+	/** 名前を書き換える（並び順は変えない）。最後に変えた日時は保存するときに入る。 */
 	public void rename(String name) {
 		this.name = name;
-		this.updatedAt = OffsetDateTime.now();
 	}
 
-	/** 並び順を変える。変わらないときは何もしない（最後に変えた日時も変えない）。 */
+	/** 並び順を変える。変わらないときは何もしない（保存されないので、最後に変えた日時も変わらない）。 */
 	public void moveTo(int position) {
 		if (this.position == position) {
 			return;
 		}
 		this.position = position;
-		this.updatedAt = OffsetDateTime.now();
 	}
 
 	public Long getId() {
