@@ -1,10 +1,22 @@
-import type { Priority } from '../types'
+import type { Priority, Repeat } from '../types'
 
 /** 優先順位の表示名（docs/screens.md 2-2 No.12） */
 export const PRIORITY_LABELS: Record<Priority, string> = {
   high: '高',
   medium: '中',
   low: '低',
+}
+
+/** 繰り返しの表示名（docs/screens.md 2-2 No.12・No.19） */
+export const REPEAT_LABELS: Record<Repeat, string> = {
+  daily: '毎日',
+  every_other_day: '1日おき',
+}
+
+/** 繰り返しのカードが、いつ「やること」へ戻るか（docs/screens.md 2-2 No.13、UC-10） */
+export const REPEAT_DESCRIPTIONS: Record<Repeat, string> = {
+  daily: '「完了」に入れると、次の日に「やること」へ戻る',
+  every_other_day: '「完了」に入れると、2日後に「やること」へ戻る',
 }
 
 /** 期限の状態。normal：まだ先 / today：今日まで / overdue：過ぎている */

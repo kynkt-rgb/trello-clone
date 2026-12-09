@@ -1,4 +1,4 @@
-import type { Card, CardInput, Priority } from '../types'
+import type { Card, CardInput, Priority, Repeat } from '../types'
 import { countChars } from './textLength'
 
 /** 入力できる文字数の上限（docs/data.md「6. 入力のチェック」とサーバーのチェックに合わせる） */
@@ -20,8 +20,8 @@ export type CardFormValues = {
   priority: Priority | ''
   /** "2026-12-10" の形。設定なしは '' */
   due: string
-  /** 毎日繰り返すか */
-  repeat: boolean
+  /** 繰り返し。繰り返さないは '' */
+  repeat: Repeat | ''
 }
 
 /** 何も入っていない入力欄（新規登録フォームを開いたとき） */
@@ -30,7 +30,7 @@ export const EMPTY_CARD_FORM: CardFormValues = {
   description: '',
   priority: '',
   due: '',
-  repeat: false,
+  repeat: '',
 }
 
 /** 今のカードの内容を入れた入力欄（編集を始めたとき）。null は '' にする */
@@ -40,7 +40,7 @@ export function cardToFormValues(card: Card): CardFormValues {
     description: card.description ?? '',
     priority: card.priority ?? '',
     due: card.due ?? '',
-    repeat: card.repeat,
+    repeat: card.repeat ?? '',
   }
 }
 
@@ -57,7 +57,7 @@ export function cardFormError(values: CardFormValues): string | null {
 
 /**
  * 入力欄の中身を、サーバーに送る形にする（先に cardFormError でチェックしておく）。
- * タイトルと詳細は前後の空白を取り除き、空（空白だけ）の詳細・優先順位・期限は null（設定なし）にする。
+ * タイトルと詳細は前後の空白を取り除き、空（空白だけ）の詳細・優先順位・期限・繰り返しは null（設定なし）にする。
  */
 export function formValuesToCardInput(values: CardFormValues): CardInput {
   const text = values.text.trim()
@@ -67,6 +67,6 @@ export function formValuesToCardInput(values: CardFormValues): CardInput {
     description: description === '' ? null : description,
     priority: values.priority === '' ? null : values.priority,
     due: values.due === '' ? null : values.due,
-    repeat: values.repeat,
+    repeat: values.repeat === '' ? null : values.repeat,
   }
 }

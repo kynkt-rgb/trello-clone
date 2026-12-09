@@ -13,7 +13,7 @@ const input: CardInput = {
   description: '低脂肪のもの',
   priority: 'high',
   due: '2026-12-24',
-  repeat: false,
+  repeat: null,
 }
 
 describe('createCard', () => {

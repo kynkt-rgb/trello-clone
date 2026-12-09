@@ -24,7 +24,7 @@ function card(
     position,
     priority,
     due: null,
-    repeat: false,
+    repeat: null,
   }
 }
 

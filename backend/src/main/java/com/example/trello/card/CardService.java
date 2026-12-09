@@ -44,13 +44,13 @@ public class CardService {
 
 		int position = cardRepository.countByListId(listId);
 		var card = new Card(listId, request.text().strip(), blankToNull(request.description()), position,
-				request.priority(), request.due(), Boolean.TRUE.equals(request.repeat()));
+				request.priority(), request.due(), request.repeat());
 		return CardResponse.from(cardRepository.save(card));
 	}
 
 	/**
-	 * カードのタイトル・詳細・優先順位・期限・繰り返すかを、送られた値に置き換えて保存する（UC-08 カードを編集する）。
-	 * 5 つの項目はすべて置き換える。text 以外で省略・null のものは「設定なし」（繰り返すかは false）になる。
+	 * カードのタイトル・詳細・優先順位・期限・繰り返しを、送られた値に置き換えて保存する（UC-08 カードを編集する）。
+	 * 5 つの項目はすべて置き換える。text 以外で省略・null のものは「設定なし」（繰り返しは「しない」）になる。
 	 * 入っているリストと並び順は変えない。
 	 *
 	 * @throws NotFoundException 指定した id のカードがないとき
@@ -61,7 +61,7 @@ public class CardService {
 			.orElseThrow(() -> new NotFoundException("指定したカードが見つかりません"));
 
 		card.update(request.text().strip(), blankToNull(request.description()), request.priority(), request.due(),
-				Boolean.TRUE.equals(request.repeat()));
+				request.repeat());
 		// すぐにデータベースへ書き込み、書き込めなかったときはここでエラーにする
 		return CardResponse.from(cardRepository.saveAndFlush(card));
 	}

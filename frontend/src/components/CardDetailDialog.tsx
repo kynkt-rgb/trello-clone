@@ -6,6 +6,7 @@ import {
   formValuesToCardInput,
   type CardFormValues,
 } from '../board/cardForm'
+import { REPEAT_DESCRIPTIONS, REPEAT_LABELS } from '../board/cardBadges'
 import type { BoardList, Card, CardInput } from '../types'
 import { CardBadges } from './CardBadges'
 import styles from './CardDetailDialog.module.css'
@@ -298,7 +299,7 @@ export function CardDetailDialog({ card, lists, today, onSave, onMove, onDelete,
               <dt className={styles.label}>繰り返し</dt>
               <dd className={styles.value}>
                 {card.repeat ? (
-                  '毎日（「完了」に入れると、次の日に「やること」へ戻る）'
+                  `${REPEAT_LABELS[card.repeat]}（${REPEAT_DESCRIPTIONS[card.repeat]}）`
                 ) : (
                   <span className={styles.none}>しない</span>
                 )}

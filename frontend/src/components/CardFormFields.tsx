@@ -7,7 +7,7 @@ import {
 } from '../board/cardForm'
 import styles from './CardForm.module.css'
 import { PriorityButtons } from './PriorityButtons'
-import { RepeatToggle } from './RepeatToggle'
+import { RepeatButtons } from './RepeatButtons'
 
 type Props = {
   values: CardFormValues
@@ -93,7 +93,7 @@ export function CardFormFields({ values, onChange, error }: Props) {
         </div>
       </div>
 
-      <RepeatToggle value={values.repeat} onChange={(repeat) => set('repeat', repeat)} />
+      <RepeatButtons value={values.repeat} onChange={(repeat) => set('repeat', repeat)} />
     </>
   )
 }

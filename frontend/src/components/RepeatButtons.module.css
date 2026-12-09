@@ -1,0 +1,71 @@
+/* 繰り返しのボタン（docs/screens.md 2-2 No.19）。優先度のボタン（No.18）と同じ形。中身はラジオボタンで、見た目だけを横に並んだボタンにする */
+
+.group {
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+
+.legend {
+  margin-bottom: 4px;
+  padding: 0;
+  font-size: 13px;
+  font-weight: bold;
+  color: #44546f;
+}
+
+.options {
+  display: flex;
+  gap: 6px;
+}
+
+.option {
+  flex: 1;
+  padding: 5px 0;
+  border: 1px solid #c1c7d0;
+  border-radius: 4px;
+  background: white;
+  color: #44546f;
+  font-size: 14px;
+  text-align: center;
+  cursor: pointer;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.option:hover {
+  background: #f1f2f4;
+}
+
+/* ラジオボタンの丸は見せない（押せる・フォーカスできるのはそのまま） */
+.radio {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  pointer-events: none;
+}
+
+.option:has(.radio:focus-visible) {
+  outline: 2px solid #0079bf;
+  outline-offset: 1px;
+}
+
+/* 選んでいるボタン。「毎日」「1日おき」はボードのカードの「↻ 毎日」の印と同じ青 */
+.option:has(.radio:checked) {
+  font-weight: bold;
+}
+
+.none:has(.radio:checked) {
+  border-color: #44546f;
+  background: #e9ebee;
+  color: #172b4d;
+}
+
+.repeat:has(.radio:checked) {
+  border-color: #0055cc;
+  background: #e9f2ff;
+  color: #0055cc;
+}

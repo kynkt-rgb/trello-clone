@@ -12,14 +12,14 @@ describe('cardToFormValues', () => {
       position: 0,
       priority: 'high',
       due: null,
-      repeat: false,
+      repeat: null,
     }
     expect(cardToFormValues(card)).toEqual({
       text: '買い物',
       description: '',
       priority: 'high',
       due: '',
-      repeat: false,
+      repeat: '',
     })
   })
 })
@@ -32,14 +32,14 @@ describe('formValuesToCardInput', () => {
         description: ' 低脂肪のもの\n',
         priority: 'low',
         due: '2026-12-24',
-        repeat: false,
+        repeat: 'every_other_day',
       }),
     ).toEqual({
       text: '牛乳を買う',
       description: '低脂肪のもの',
       priority: 'low',
       due: '2026-12-24',
-      repeat: false,
+      repeat: 'every_other_day',
     })
   })
 
@@ -49,7 +49,7 @@ describe('formValuesToCardInput', () => {
       description: null,
       priority: null,
       due: null,
-      repeat: false,
+      repeat: null,
     })
   })
 })

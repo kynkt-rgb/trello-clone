@@ -6,10 +6,10 @@ import {
   TEXT_REQUIRED_MESSAGE,
   TEXT_TOO_LONG_MESSAGE,
 } from '../board/cardForm'
-import type { CardInput, Priority } from '../types'
+import type { CardInput, Priority, Repeat } from '../types'
 import styles from './AddCardForm.module.css'
 import { PriorityButtons } from './PriorityButtons'
-import { RepeatToggle } from './RepeatToggle'
+import { RepeatButtons } from './RepeatButtons'
 
 type Props = {
   /** リストの名前（入力欄の読み上げに使う） */
@@ -23,7 +23,7 @@ type Props = {
 
 /**
  * リストの一番下の「＋ カードを追加」（docs/screens.md 2-2 No.7、UC-02 カードを追加する）。
- * 押すと、タイトルの入力欄・優先度のボタン（はじめは「なし」）・「↻ 毎日繰り返す」（はじめはオフ）・「追加」ボタンに変わり、入力欄にカーソルが入る。
+ * 押すと、タイトルの入力欄・優先度のボタン（はじめは「なし」）・繰り返しのボタン（はじめは「しない」）・「追加」ボタンに変わり、入力欄にカーソルが入る。
  * Enter か「追加」で、選んだ優先度・繰り返しで、このリストの一番下にカードを作って閉じる。Esc で何もせずに閉じる。
  * 閉じたら「＋ カードを追加」ボタンにフォーカスを戻す。
  */
@@ -31,7 +31,7 @@ export function AddCardForm({ listName, onAdd }: Props) {
   const [open, setOpen] = useState(false)
   const [text, setText] = useState('')
   const [priority, setPriority] = useState<Priority | ''>('')
-  const [repeat, setRepeat] = useState(false)
+  const [repeat, setRepeat] = useState<Repeat | ''>('')
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -48,7 +48,7 @@ export function AddCardForm({ listName, onAdd }: Props) {
     setOpen(false)
     setText('')
     setPriority('')
-    setRepeat(false)
+    setRepeat('')
     setError(null)
   }
 
@@ -116,7 +116,7 @@ export function AddCardForm({ listName, onAdd }: Props) {
         autoFocus
       />
       <PriorityButtons value={priority} onChange={setPriority} />
-      <RepeatToggle value={repeat} onChange={setRepeat} />
+      <RepeatButtons value={repeat} onChange={setRepeat} />
       {error && (
         <p className={styles.error} role="alert">
           {error}

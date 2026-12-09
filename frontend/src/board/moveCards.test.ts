@@ -11,7 +11,7 @@ function card(id: number, listId: number, position: number): Card {
     position,
     priority: null,
     due: null,
-    repeat: false,
+    repeat: null,
   }
 }
 

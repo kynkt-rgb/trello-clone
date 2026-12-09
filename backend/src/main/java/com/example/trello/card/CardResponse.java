@@ -7,11 +7,11 @@ import java.time.LocalDate;
  * 形は docs/data.md の「4. API」を参照。
  */
 public record CardResponse(Long id, String text, String description, Long listId, int position, Priority priority,
-		LocalDate due, boolean repeat) {
+		LocalDate due, Repeat repeat) {
 
 	public static CardResponse from(Card card) {
 		return new CardResponse(card.getId(), card.getText(), card.getDescription(), card.getListId(),
-				card.getPosition(), card.getPriority(), card.getDue(), card.isRepeat());
+				card.getPosition(), card.getPriority(), card.getDue(), card.getRepeat());
 	}
 
 }

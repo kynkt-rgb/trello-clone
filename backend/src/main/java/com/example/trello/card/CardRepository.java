@@ -53,7 +53,7 @@ public interface CardRepository extends JpaRepository<Card, Long> {
 
 	/**
 	 * そのリストにある、戻す時期が来た繰り返しのカードの id を、上から順に返す（UC-10）。
-	 * 「繰り返す」がオンで、今のリストに入った日付が今日より前（どちらも日本時間）のカード。
+	 * 繰り返しが毎日なら今のリストに入った日の次の日以降、1日おきなら 2 日後以降（どちらも日本時間）のカード。
 	 */
 	@Query(value = REPEATING_CARDS_TO_RETURN + " ORDER BY position", nativeQuery = true)
 	List<Long> findRepeatingCardIdsToReturn(Long listId);
@@ -66,7 +66,9 @@ public interface CardRepository extends JpaRepository<Card, Long> {
 	String REPEATING_CARDS_TO_RETURN = """
 			SELECT id FROM cards
 			WHERE list_id = :listId
-			  AND repeat
-			  AND (list_entered_at AT TIME ZONE 'Asia/Tokyo')::date < (now() AT TIME ZONE 'Asia/Tokyo')::date""";
+			  AND repeat IS NOT NULL
+			  AND (list_entered_at AT TIME ZONE 'Asia/Tokyo')::date
+			      + CASE repeat WHEN 'every_other_day' THEN 2 ELSE 1 END
+			      <= (now() AT TIME ZONE 'Asia/Tokyo')::date""";
 
 }
