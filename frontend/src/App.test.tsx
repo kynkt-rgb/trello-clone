@@ -1451,3 +1451,166 @@ describe('App（リストの削除）', () => {
     expect(listNames()).toEqual(['やること', '作業中', '完了'])
   })
 })
+
+describe('App（リストの「＋ カードを追加」）', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  /** GET /api/board にはボードを、POST /api/lists/{listId}/cards には createResponse を返す fetch の偽物 */
+  function mockApi(createResponse: (listId: number, body: Record<string, unknown>) => Response) {
+    const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
+      if (input === '/api/board') return Response.json(board)
+      const match = /^\/api\/lists\/(\d+)\/cards$/.exec(input)
+      if (match && init?.method === 'POST') {
+        return createResponse(
+          Number(match[1]),
+          JSON.parse(init.body as string) as Record<string, unknown>,
+        )
+      }
+      throw new Error(`想定していない呼び出し: ${input}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    return fetchMock
+  }
+
+  function postCalls(fetchMock: ReturnType<typeof mockApi>) {
+    return fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
+  }
+
+  const created = (listId: number, body: Record<string, unknown>) =>
+    Response.json(
+      { id: 6, ...body, listId, position: board.cards.filter((c) => c.listId === listId).length },
+      { status: 201 },
+    )
+
+  /** そのリストの「＋ カードを追加」ボタン */
+  async function addButtonOf(listName: string) {
+    const list = await screen.findByRole('region', { name: listName })
+    return within(list).getByRole('button', { name: '＋ カードを追加' })
+  }
+
+  function cardTitlesOf(listName: string) {
+    const list = screen.getByRole('region', { name: listName })
+    return within(list)
+      .getAllByRole('article')
+      .map((card) => card.querySelector('button')?.textContent)
+  }
+
+  it('どのリストにも「＋ カードを追加」があり、押すと入力欄と「追加」に変わって入力欄にフォーカスが入る', async () => {
+    mockApi(created)
+    render(<App />)
+
+    for (const name of ['やること', '作業中', '完了']) {
+      expect(await addButtonOf(name)).toBeInTheDocument()
+    }
+    await userEvent.click(await addButtonOf('作業中'))
+
+    const list = screen.getByRole('region', { name: '作業中' })
+    expect(
+      within(list).getByRole('textbox', { name: '「作業中」に追加するカードのタイトル' }),
+    ).toHaveFocus()
+    expect(within(list).getByRole('button', { name: '追加' })).toBeInTheDocument()
+    expect(within(list).queryByRole('button', { name: '＋ カードを追加' })).not.toBeInTheDocument()
+  })
+
+  it('入力して Enter を押すと、前後の空白を取って送り、そのリストの一番下に出して入力欄を閉じる', async () => {
+    const fetchMock = mockApi(created)
+    render(<App />)
+
+    await userEvent.click(await addButtonOf('作業中'))
+    await userEvent.type(
+      screen.getByRole('textbox', { name: '「作業中」に追加するカードのタイトル' }),
+      '  テストを書く  {Enter}',
+    )
+
+    expect(await screen.findByRole('button', { name: 'テストを書く' })).toBeInTheDocument()
+    expect(cardTitlesOf('作業中')).toEqual(['アプリを作る', 'API の設計を見直す', 'テストを書く'])
+    expect(postCalls(fetchMock)).toEqual([
+      [
+        '/api/lists/2/cards',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            text: 'テストを書く',
+            description: null,
+            priority: null,
+            due: null,
+          }),
+        },
+      ],
+    ])
+
+    // 入力欄は閉じて、「＋ カードを追加」にフォーカスが戻る
+    expect(
+      screen.queryByRole('textbox', { name: /に追加するカードのタイトル/ }),
+    ).not.toBeInTheDocument()
+    expect(await addButtonOf('作業中')).toHaveFocus()
+  })
+
+  it('「追加」ボタンでも作れる', async () => {
+    mockApi(created)
+    render(<App />)
+
+    await userEvent.click(await addButtonOf('完了'))
+    await userEvent.type(
+      screen.getByRole('textbox', { name: '「完了」に追加するカードのタイトル' }),
+      '振り返り',
+    )
+    await userEvent.click(screen.getByRole('button', { name: '追加' }))
+
+    expect(await screen.findByRole('button', { name: '振り返り' })).toBeInTheDocument()
+    expect(cardTitlesOf('完了')).toEqual(['振り返り'])
+  })
+
+  it('タイトルが空（空白だけ）なら送らずに、入力を促すメッセージを出す', async () => {
+    const fetchMock = mockApi(created)
+    render(<App />)
+
+    await userEvent.click(await addButtonOf('やること'))
+    const input = screen.getByRole('textbox', { name: '「やること」に追加するカードのタイトル' })
+    await userEvent.type(input, '   {Enter}')
+
+    expect(screen.getByRole('alert')).toHaveTextContent('タイトルを入力してください')
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    expect(input).toHaveFocus()
+    expect(postCalls(fetchMock)).toHaveLength(0)
+  })
+
+  it('保存できなかったら、サーバーのメッセージを出して入力した文字を残す', async () => {
+    mockApi(() => Response.json({ message: '指定したリストが見つかりません' }, { status: 404 }))
+    render(<App />)
+
+    await userEvent.click(await addButtonOf('やること'))
+    const input = screen.getByRole('textbox', { name: '「やること」に追加するカードのタイトル' })
+    await userEvent.type(input, '牛乳を買う{Enter}')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('指定したリストが見つかりません')
+    expect(input).toHaveValue('牛乳を買う')
+    expect(cardTitlesOf('やること')).toEqual(['買い物に行く', 'レポートを書く', '部屋の掃除'])
+  })
+
+  it('Esc で、何も送らずに閉じてボタンにフォーカスを戻す。開き直すと入力は消えている', async () => {
+    const fetchMock = mockApi(created)
+    render(<App />)
+
+    await userEvent.click(await addButtonOf('やること'))
+    await userEvent.type(
+      screen.getByRole('textbox', { name: '「やること」に追加するカードのタイトル' }),
+      '牛乳を買う',
+    )
+    await userEvent.keyboard('{Escape}')
+
+    expect(
+      screen.queryByRole('textbox', { name: /に追加するカードのタイトル/ }),
+    ).not.toBeInTheDocument()
+    expect(await addButtonOf('やること')).toHaveFocus()
+
+    await userEvent.click(await addButtonOf('やること'))
+    expect(
+      screen.getByRole('textbox', { name: '「やること」に追加するカードのタイトル' }),
+    ).toHaveValue('')
+    expect(postCalls(fetchMock)).toHaveLength(0)
+  })
+})
