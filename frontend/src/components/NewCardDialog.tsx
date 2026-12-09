@@ -74,7 +74,7 @@ export function NewCardDialog({ lists, onSubmit, onCancel }: Props) {
         <h2 id={titleId} className={styles.heading}>
           カードを登録
         </h2>
-        <form className={formStyles.form} onSubmit={handleSubmit} noValidate>
+        <form className={formStyles.form} onSubmit={(event) => void handleSubmit(event)} noValidate>
           <ListSelectField lists={lists} value={listId} onChange={setListId} />
 
           <CardFormFields

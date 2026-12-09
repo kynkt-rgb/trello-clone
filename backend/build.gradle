@@ -2,6 +2,8 @@ plugins {
 	id 'java'
 	id 'org.springframework.boot' version '4.2.0'
 	id 'io.spring.dependency-management' version '1.1.7'
+	id 'checkstyle'
+	id 'com.diffplug.spotless' version '8.12.0'
 }
 
 group = 'com.example'
@@ -36,4 +38,21 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform()
+}
+
+// 書き方のチェック。./gradlew check でテストと一緒に動く（直すときは ./gradlew spotlessApply）
+spotless {
+	java {
+		// 今のコードの書き方（タブのインデント、import の並び）に合わせた軽いルールだけにする
+		importOrder('java|javax', 'org', 'jakarta', 'com', '')
+		removeUnusedImports()
+		trimTrailingWhitespace()
+		endWithNewline()
+	}
+}
+
+// バグになりやすい書き方を見つける。ルールは config/checkstyle/checkstyle.xml
+checkstyle {
+	toolVersion = '14.5.0'
+	maxWarnings = 0
 }

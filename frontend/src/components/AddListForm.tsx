@@ -100,7 +100,7 @@ export function AddListForm({ onAdd }: Props) {
     <form
       ref={formRef}
       className={styles.form}
-      onSubmit={handleSubmit}
+      onSubmit={(event) => void handleSubmit(event)}
       onKeyDown={handleKeyDown}
       noValidate
     >
