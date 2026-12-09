@@ -298,6 +298,30 @@ describe('App（カードの新規登録）', () => {
     expect(screen.getByRole('button', { name: '＋ 新規' })).toHaveFocus()
   })
 
+  it('期限を入れたあと「期限なし」を押すと、期限なしで送る', async () => {
+    const fetchMock = mockApi(() =>
+      Response.json(
+        { ...board.cards[0], id: 7, text: '牛乳を買う', position: 2, priority: null, due: null },
+        { status: 201 },
+      ),
+    )
+
+    const dialog = await openForm()
+    // 期限が空のあいだは「期限なし」を出さない
+    expect(within(dialog).queryByRole('button', { name: '期限なし' })).not.toBeInTheDocument()
+    await userEvent.type(
+      within(dialog).getByRole('textbox', { name: 'タイトル（必須）' }),
+      '牛乳を買う',
+    )
+    await userEvent.type(within(dialog).getByLabelText('期限'), '2026-12-24')
+    await userEvent.click(within(dialog).getByRole('button', { name: '期限なし' }))
+    expect(within(dialog).getByLabelText('期限')).toHaveValue('')
+    await userEvent.click(within(dialog).getByRole('button', { name: '登録' }))
+
+    const body = JSON.parse(postCalls(fetchMock)[0][1]?.body as string) as Record<string, unknown>
+    expect(body.due).toBeNull()
+  })
+
   it('タイトルだけでも登録でき、ほかの項目は null で送る', async () => {
     const fetchMock = mockApi(() =>
       Response.json(
@@ -650,7 +674,11 @@ describe('App（カードの編集）', () => {
 
     const dialog = await startEditing()
     await userEvent.click(within(dialog).getByRole('radio', { name: 'なし' }))
-    await userEvent.clear(within(dialog).getByLabelText('期限'))
+    // 「期限なし」を押すと期限の欄が空になり、ボタンは消えてフォーカスが期限の欄へ移る
+    await userEvent.click(within(dialog).getByRole('button', { name: '期限なし' }))
+    expect(within(dialog).getByLabelText('期限')).toHaveValue('')
+    expect(within(dialog).getByLabelText('期限')).toHaveFocus()
+    expect(within(dialog).queryByRole('button', { name: '期限なし' })).not.toBeInTheDocument()
     await userEvent.click(within(dialog).getByRole('button', { name: '保存' }))
 
     expect(patchCalls(fetchMock)[0][1]?.body).toBe(

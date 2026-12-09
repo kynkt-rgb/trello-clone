@@ -53,6 +53,28 @@
   resize: vertical;
 }
 
+/* 期限の入力欄と「期限なし」ボタンを横に並べる */
+.dueRow {
+  display: flex;
+  gap: 6px;
+}
+
+.clearDue {
+  flex-shrink: 0;
+  padding: 4px 8px;
+  border: 1px solid #c1c7d0;
+  border-radius: 4px;
+  background: white;
+  color: #44546f;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.clearDue:hover {
+  background: #f1f2f4;
+}
+
 .error {
   margin: 0;
   padding: 8px 12px;
