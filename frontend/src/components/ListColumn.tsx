@@ -1,7 +1,8 @@
 import { useDroppable } from '@dnd-kit/core'
 import { Fragment } from 'react'
 import type { SortKey } from '../board/sortCards'
-import type { BoardList, Card } from '../types'
+import type { BoardList, Card, CardInput } from '../types'
+import { AddCardForm } from './AddCardForm'
 import { CardItem } from './CardItem'
 import styles from './ListColumn.module.css'
 import { ListTitle } from './ListTitle'
@@ -25,6 +26,8 @@ type Props = {
   onRenameList: (listId: number, name: string) => void
   /** タイトルの右の「×」を押したときに呼ぶ（UC-07 リストを削除する。確認ダイアログを出す） */
   onDeleteList: (list: BoardList) => void
+  /** 一番下の「＋ カードを追加」で、タイトルを入れて決定したときに呼ぶ（UC-02）。失敗したら Error を投げる */
+  onAddCard: (listId: number, card: CardInput) => Promise<void>
 }
 
 /**
@@ -32,6 +35,7 @@ type Props = {
  * リスト全体が、ドラッグしたカードを落とせる場所になる（カードが 0 枚でも落とせる）。
  * タイトルを押すと、名前を書き換えられる（No.3）。右端の「×」で、確認してからリストを消せる（No.4）。
  * タイトルの右の「⇅」から、カードを優先順位順・期限順に並べ直せる（No.10・No.11）。カードが 2 枚より少ないときは押せない。
+ * 一番下の「＋ カードを追加」から、このリストの一番下にカードを作れる（No.7）。
  */
 export function ListColumn({
   list,
@@ -43,6 +47,7 @@ export function ListColumn({
   onSortCards,
   onRenameList,
   onDeleteList,
+  onAddCard,
 }: Props) {
   const { setNodeRef } = useDroppable({ id: `list-${list.id}`, data: { listId: list.id } })
   const dropLine = <div className={styles.dropLine} aria-hidden="true" />
@@ -84,6 +89,7 @@ export function ListColumn({
         ))}
         {dropLineIndex === cards.length && dropLine}
       </div>
+      <AddCardForm listName={list.name} onAdd={(card) => onAddCard(list.id, card)} />
     </section>
   )
 }

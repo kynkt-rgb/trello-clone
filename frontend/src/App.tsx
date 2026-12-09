@@ -22,7 +22,7 @@ type LoadState =
 /**
  * アプリ全体の入口（SC-01 ボード画面）。
  * 画面を開いたら GET /api/board でリストとカードを読み込み、ボードとして表示する（UC-01 ボードを見る）。
- * 「＋ 新規」から登録フォームを開き、カードをサーバー（データベース）に保存する（UC-02 カードを追加する）。
+ * リストの「＋ カードを追加」か、「＋ 新規」から開く登録フォームで、カードをサーバー（データベース）に保存する（UC-02 カードを追加する）。
  * カードを押すと、そのカードの詳細ダイアログを開く（DL-02）。そこで書き換えて保存したり（UC-08 カードを編集する）、
  * 別のリストへ移したり（UC-04 カードを移動する）、確認してから消したりできる（UC-03 カードを削除する）。
  * ボードの一番右の「＋ リストを追加」から、リストを増やせる（UC-05 リストを追加する）。
@@ -107,13 +107,21 @@ function App() {
   }
 
   /**
-   * カードをサーバーに保存し、保存できたらボードに足してフォームを閉じる。
-   * 失敗したときは Error をそのまま投げ、フォームにメッセージを出す（入力した内容は残る）。
+   * カードをサーバーに保存し、保存できたらボードのそのリストの一番下に足す（UC-02 カードを追加する）。
+   * リストの「＋ カードを追加」から呼ぶ。失敗したときは Error をそのまま投げ、フォームにメッセージを出す（入力した内容は残る）。
    */
   async function addCard(listId: number, card: CardInput) {
     const saved = await createCard(listId, card)
     // サーバーはリストの一番下に作るので、カードの配列の最後に足せば、そのリストの一番下に出る
     updateCards((cards) => [...cards, saved])
+  }
+
+  /**
+   * 新規登録フォーム（DL-03）の「登録」。カードを保存し、保存できたらボードに足してフォームを閉じる。
+   * 失敗したときは Error をそのまま投げ、フォームにメッセージを出す（入力した内容は残る）。
+   */
+  async function addCardFromDialog(listId: number, card: CardInput) {
+    await addCard(listId, card)
     closeDialog()
   }
 
@@ -325,10 +333,15 @@ function App() {
           onAddList={addList}
           onRenameList={renameList}
           onDeleteList={(list) => setDeleteListId(list.id)}
+          onAddCard={addCard}
         />
       )}
       {dialogOpen && state.status === 'success' && (
-        <NewCardDialog lists={state.board.lists} onSubmit={addCard} onCancel={closeDialog} />
+        <NewCardDialog
+          lists={state.board.lists}
+          onSubmit={addCardFromDialog}
+          onCancel={closeDialog}
+        />
       )}
       {listToDelete && state.status === 'success' && (
         <DeleteListDialog
