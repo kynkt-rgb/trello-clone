@@ -89,7 +89,7 @@ export function DeleteListDialog({ list, cardCount, onDelete, onCancel }: Props)
           <button
             type="button"
             className={formStyles.danger}
-            onClick={handleDelete}
+            onClick={() => void handleDelete()}
             disabled={deleting}
           >
             {deleting ? '削除中…' : '削除する'}

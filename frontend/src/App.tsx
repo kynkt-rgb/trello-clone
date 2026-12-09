@@ -328,10 +328,11 @@ function App() {
         <Board
           board={state.board}
           onOpenCard={openCardDetail}
-          onMoveCard={moveCardByDrag}
-          onSortCards={sortListCards}
+          // どちらも失敗したときは中でメッセージを出すので、終わるのを待たない
+          onMoveCard={(card, listId, position) => void moveCardByDrag(card, listId, position)}
+          onSortCards={(listId, key) => void sortListCards(listId, key)}
           onAddList={addList}
-          onRenameList={renameList}
+          onRenameList={(listId, name) => void renameList(listId, name)}
           onDeleteList={(list) => setDeleteListId(list.id)}
           onAddCard={addCard}
         />

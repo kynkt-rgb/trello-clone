@@ -1079,7 +1079,7 @@ describe('App（リストの追加）', () => {
     const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
       if (input === '/api/board') return Response.json(board)
       if (input === '/api/lists' && init?.method === 'POST') {
-        const { name } = JSON.parse(String(init.body)) as { name: string }
+        const { name } = JSON.parse(init.body as string) as { name: string }
         return createResponse(name)
       }
       throw new Error(`想定していない呼び出し: ${input}`)
@@ -1226,7 +1226,7 @@ describe('App（リストの名前を変える）', () => {
       if (input === '/api/board') return Response.json(board)
       const match = /^\/api\/lists\/(\d+)$/.exec(input)
       if (match && init?.method === 'PATCH') {
-        const { name } = JSON.parse(String(init.body)) as { name: string }
+        const { name } = JSON.parse(init.body as string) as { name: string }
         return updateResponse(Number(match[1]), name)
       }
       throw new Error(`想定していない呼び出し: ${input}`)

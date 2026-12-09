@@ -202,7 +202,11 @@ export function CardDetailDialog({ card, lists, today, onSave, onMove, onDelete,
         </div>
 
         {editing ? (
-          <form className={formStyles.form} onSubmit={handleSubmit} noValidate>
+          <form
+            className={formStyles.form}
+            onSubmit={(event) => void handleSubmit(event)}
+            noValidate
+          >
             <ListSelectField lists={lists} value={listId} onChange={setListId} />
 
             <CardFormFields
@@ -254,7 +258,7 @@ export function CardDetailDialog({ card, lists, today, onSave, onMove, onDelete,
               <button
                 type="button"
                 className={formStyles.danger}
-                onClick={handleDelete}
+                onClick={() => void handleDelete()}
                 disabled={saving}
               >
                 {saving ? '削除中…' : '削除する'}
@@ -279,7 +283,7 @@ export function CardDetailDialog({ card, lists, today, onSave, onMove, onDelete,
                           key={list.id}
                           type="button"
                           className={styles.moveButton}
-                          onClick={() => handleMove(list.id)}
+                          onClick={() => void handleMove(list.id)}
                           disabled={saving}
                         >
                           {list.name}へ
