@@ -177,3 +177,17 @@ curl -i -X DELETE http://localhost:8080/api/lists/4
 
 データベースを使うテストは、Testcontainers がテスト用の PostgreSQL を Docker で一時的に起動して使います。
 そのため Docker が起動している必要があります（`docker compose up` は不要で、開発用のデータには触りません）。
+
+## コードのチェック
+
+```sh
+./gradlew check          # 書き方のチェック（Spotless・Checkstyle）とテストをまとめて実行
+./gradlew spotlessApply  # Spotless で直せるもの（import の並び・使っていない import・行末の空白など）を直す（ファイルを書き換える）
+```
+
+| ツール | 見るもの | 設定 |
+|---|---|---|
+| Spotless | import の並び（java → org → jakarta → com）、使っていない import、行末の空白、ファイルの最後の改行 | `build.gradle` の `spotless` |
+| Checkstyle | Javadoc の位置、空の catch、`{}` のない if、文字列を `==` で比べている、など | `config/checkstyle/checkstyle.xml` |
+
+どちらも 1 件でも見つかると `check` が失敗します。Pull Request では GitHub Actions（`.github/workflows/ci.yml`）でも同じチェックが動きます。

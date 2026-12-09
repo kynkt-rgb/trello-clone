@@ -1,0 +1,42 @@
+<?xml version="1.0"?>
+<!DOCTYPE module PUBLIC
+		"-//Checkstyle//DTD Checkstyle Configuration 1.3//EN"
+		"https://checkstyle.org/dtds/configuration_1_3.dtd">
+<!--
+	バックエンドの Checkstyle のルール（./gradlew check で動く）。
+	見た目（インデント・import の並び）は Spotless に任せ、ここではバグになりやすい書き方だけを見つける。
+-->
+<module name="Checker">
+	<property name="charset" value="UTF-8"/>
+	<property name="severity" value="warning"/>
+
+	<module name="TreeWalker">
+		<!-- import -->
+		<module name="AvoidStarImport"/>
+		<module name="RedundantImport"/>
+		<module name="UnusedImports"/>
+
+		<!-- Javadoc がメソッドやクラスの前の正しい場所にあるか -->
+		<module name="InvalidJavadocPosition"/>
+
+		<!-- ブロック -->
+		<module name="EmptyBlock">
+			<property name="option" value="text"/>
+		</module>
+		<module name="EmptyCatchBlock"/>
+		<module name="NeedBraces"/>
+
+		<!-- 書き方 -->
+		<module name="OneStatementPerLine"/>
+		<module name="MultipleVariableDeclarations"/>
+		<module name="ModifierOrder"/>
+		<module name="UpperEll"/>
+		<module name="ArrayTypeStyle"/>
+
+		<!-- バグになりやすいもの -->
+		<module name="StringLiteralEquality"/>
+		<module name="EqualsHashCode"/>
+		<module name="SimplifyBooleanExpression"/>
+		<module name="SimplifyBooleanReturn"/>
+	</module>
+</module>
