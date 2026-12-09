@@ -1,7 +1,8 @@
-import { useId, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { useId, useState } from 'react'
 import type { BoardList } from '../types'
 import formStyles from './CardForm.module.css'
 import styles from './CardDetailDialog.module.css'
+import { Modal } from './Modal'
 
 type Props = {
   list: BoardList
@@ -40,62 +41,54 @@ export function DeleteListDialog({ list, cardCount, onDelete, onCancel }: Props)
     }
   }
 
-  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key !== 'Escape') return
-    event.stopPropagation()
+  // Esc と、暗くなっている部分（ダイアログの外）を押したときは閉じる（削除中は閉じない）
+  function cancelUnlessDeleting() {
     if (!deleting) onCancel()
   }
 
-  // 暗くなっている部分（ダイアログの外）を押したときだけ閉じる
-  function handleBackdropClick(event: MouseEvent<HTMLDivElement>) {
-    if (event.target === event.currentTarget && !deleting) onCancel()
-  }
-
   return (
-    <div className={styles.backdrop} onClick={handleBackdropClick}>
-      <div
-        className={`${styles.dialog} ${styles.small}`}
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        aria-describedby={messageId}
-        onKeyDown={handleKeyDown}
-      >
-        <div className={styles.header}>
-          <h2 id={titleId} className={styles.heading}>
-            リストを削除しますか？
-          </h2>
-        </div>
-        <p id={messageId} className={styles.confirmText}>
-          「{list.name}」を削除します。
-          {cardCount > 0 && `中のカード ${cardCount} 枚も一緒に消えます。`}
-          削除すると元に戻せません。
-        </p>
-        {error && (
-          <p className={`${formStyles.error} ${styles.viewError}`} role="alert">
-            {error}
-          </p>
-        )}
-        <div className={formStyles.actions}>
-          <button
-            type="button"
-            className={formStyles.cancel}
-            onClick={onCancel}
-            disabled={deleting}
-            autoFocus
-          >
-            キャンセル
-          </button>
-          <button
-            type="button"
-            className={formStyles.danger}
-            onClick={() => void handleDelete()}
-            disabled={deleting}
-          >
-            {deleting ? '削除中…' : '削除する'}
-          </button>
-        </div>
+    <Modal
+      role="alertdialog"
+      labelledBy={titleId}
+      describedBy={messageId}
+      className={`${styles.dialog} ${styles.small}`}
+      onEscape={cancelUnlessDeleting}
+      onBackdropClick={cancelUnlessDeleting}
+    >
+      <div className={styles.header}>
+        <h2 id={titleId} className={styles.heading}>
+          リストを削除しますか？
+        </h2>
       </div>
-    </div>
+      <p id={messageId} className={styles.confirmText}>
+        「{list.name}」を削除します。
+        {cardCount > 0 && `中のカード ${cardCount} 枚も一緒に消えます。`}
+        削除すると元に戻せません。
+      </p>
+      {error && (
+        <p className={`${formStyles.error} ${styles.viewError}`} role="alert">
+          {error}
+        </p>
+      )}
+      <div className={formStyles.actions}>
+        <button
+          type="button"
+          className={formStyles.cancel}
+          onClick={onCancel}
+          disabled={deleting}
+          autoFocus
+        >
+          キャンセル
+        </button>
+        <button
+          type="button"
+          className={formStyles.danger}
+          onClick={() => void handleDelete()}
+          disabled={deleting}
+        >
+          {deleting ? '削除中…' : '削除する'}
+        </button>
+      </div>
+    </Modal>
   )
 }

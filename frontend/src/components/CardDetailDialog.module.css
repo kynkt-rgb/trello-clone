@@ -1,15 +1,4 @@
-/* 画面全体を少し暗くして、その上にダイアログを出す（NewCardDialog と同じ見た目） */
-.backdrop {
-  position: fixed;
-  inset: 0;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding: 60px 16px;
-  background: rgba(0, 0, 0, 0.5);
-  overflow-y: auto;
-}
-
+/* ダイアログの白い箱。外側（暗くする部分）は Modal.module.css */
 .dialog {
   width: 100%;
   max-width: 560px;

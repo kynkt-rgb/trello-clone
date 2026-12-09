@@ -8,3 +8,16 @@ import { afterEach } from 'vitest'
 afterEach(() => {
   cleanup()
 })
+
+// jsdom には <dialog> の showModal()・close() がないので、open 属性を付け外しするだけの代わりを入れる。
+// （フォーカスをダイアログの中に閉じ込める動きは jsdom では確かめられないので、ブラウザで確かめる）
+if (typeof HTMLDialogElement.prototype.showModal !== 'function') {
+  HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+    this.setAttribute('open', '')
+  }
+  HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+    if (!this.open) return
+    this.removeAttribute('open')
+    this.dispatchEvent(new Event('close'))
+  }
+}

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { fetchBoard } from './api/board'
 import { createList, deleteList, updateList } from './api/lists'
 import { createCard, deleteCard, moveCard, reorderCards, updateCard } from './api/cards'
@@ -87,10 +88,22 @@ function App() {
       })
   }
 
+  /**
+   * ダイアログを画面から消してから、フォーカスを移す。
+   * ダイアログ（showModal() で開く <dialog>）が開いている間は、後ろのボタンにフォーカスを移せないため、
+   * flushSync で先にダイアログを消す（消すと閉じる）。
+   */
+  function closeDialogThenFocus(close: () => void, focus: () => void) {
+    flushSync(close)
+    focus()
+  }
+
   function closeDialog() {
-    setDialogOpen(false)
     // フォームを閉じたら、フォーカスを「＋ 新規」ボタンに戻す
-    newButtonRef.current?.focus()
+    closeDialogThenFocus(
+      () => setDialogOpen(false),
+      () => newButtonRef.current?.focus(),
+    )
   }
 
   function openCardDetail(card: Card) {
@@ -100,10 +113,11 @@ function App() {
   function closeCardDetail() {
     // 閉じたら、そのカードのボタンにフォーカスを戻す。
     // ダイアログの中でカードを別のリストへ移していると、ボタンが作り直されているので、id で探す
-    if (detailCardId !== null) {
-      document.querySelector<HTMLElement>(`[data-card-id="${detailCardId}"]`)?.focus()
-    }
-    setDetailCardId(null)
+    const cardId = detailCardId
+    closeDialogThenFocus(
+      () => setDetailCardId(null),
+      () => document.querySelector<HTMLElement>(`[data-card-id="${cardId}"]`)?.focus(),
+    )
   }
 
   /**
@@ -206,10 +220,11 @@ function App() {
 
   /** リスト削除の確認ダイアログを、何もせずに閉じる。押した「×」にフォーカスを戻す */
   function cancelDeleteList() {
-    if (deleteListId !== null) {
-      document.querySelector<HTMLElement>(`[data-delete-list-id="${deleteListId}"]`)?.focus()
-    }
-    setDeleteListId(null)
+    const listId = deleteListId
+    closeDialogThenFocus(
+      () => setDeleteListId(null),
+      () => document.querySelector<HTMLElement>(`[data-delete-list-id="${listId}"]`)?.focus(),
+    )
   }
 
   /**
@@ -220,21 +235,25 @@ function App() {
    */
   async function removeList(listId: number) {
     await deleteList(listId)
-    setState((prev) =>
-      prev.status === 'success'
-        ? {
-            status: 'success',
-            board: {
-              lists: prev.board.lists
-                .filter((l) => l.id !== listId)
-                .map((l, position) => ({ ...l, position })),
-              cards: prev.board.cards.filter((c) => c.listId !== listId),
-            },
-          }
-        : prev,
+    closeDialogThenFocus(
+      () => {
+        setState((prev) =>
+          prev.status === 'success'
+            ? {
+                status: 'success',
+                board: {
+                  lists: prev.board.lists
+                    .filter((l) => l.id !== listId)
+                    .map((l, position) => ({ ...l, position })),
+                  cards: prev.board.cards.filter((c) => c.listId !== listId),
+                },
+              }
+            : prev,
+        )
+        setDeleteListId(null)
+      },
+      () => document.querySelector<HTMLElement>('[data-add-list-button]')?.focus(),
     )
-    setDeleteListId(null)
-    document.querySelector<HTMLElement>('[data-add-list-button]')?.focus()
   }
 
   /**
@@ -272,9 +291,13 @@ function App() {
    */
   async function removeCard(id: number) {
     await deleteCard(id)
-    updateCards((cards) => removeCardLocally(cards, id))
-    setDetailCardId(null)
-    newButtonRef.current?.focus()
+    closeDialogThenFocus(
+      () => {
+        updateCards((cards) => removeCardLocally(cards, id))
+        setDetailCardId(null)
+      },
+      () => newButtonRef.current?.focus(),
+    )
   }
 
   /**

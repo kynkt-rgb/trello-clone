@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import {
   EMPTY_CARD_FORM,
   formValuesToCardInput,
@@ -9,6 +9,7 @@ import type { BoardList, CardInput } from '../types'
 import formStyles from './CardForm.module.css'
 import { CardFormFields } from './CardFormFields'
 import { ListSelectField } from './ListSelectField'
+import { Modal } from './Modal'
 import styles from './NewCardDialog.module.css'
 
 type Props = {
@@ -55,55 +56,45 @@ export function NewCardDialog({ lists, onSubmit, onCancel }: Props) {
     }
   }
 
-  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key === 'Escape' && !submitting) {
-      event.stopPropagation()
-      onCancel()
-    }
+  function handleEscape() {
+    if (!submitting) onCancel()
   }
 
+  // ダイアログの外を押しても閉じない（入力した内容が消えないように）
   return (
-    <div className={styles.backdrop}>
-      <div
-        className={styles.dialog}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        onKeyDown={handleKeyDown}
-      >
-        <h2 id={titleId} className={styles.heading}>
-          カードを登録
-        </h2>
-        <form className={formStyles.form} onSubmit={(event) => void handleSubmit(event)} noValidate>
-          <ListSelectField lists={lists} value={listId} onChange={setListId} />
+    <Modal labelledBy={titleId} className={styles.dialog} onEscape={handleEscape}>
+      <h2 id={titleId} className={styles.heading}>
+        カードを登録
+      </h2>
+      <form className={formStyles.form} onSubmit={(event) => void handleSubmit(event)} noValidate>
+        <ListSelectField lists={lists} value={listId} onChange={setListId} />
 
-          <CardFormFields
-            values={values}
-            onChange={setValues}
-            textInvalid={error === TEXT_REQUIRED_MESSAGE}
-          />
+        <CardFormFields
+          values={values}
+          onChange={setValues}
+          textInvalid={error === TEXT_REQUIRED_MESSAGE}
+        />
 
-          {error && (
-            <p className={formStyles.error} role="alert">
-              {error}
-            </p>
-          )}
+        {error && (
+          <p className={formStyles.error} role="alert">
+            {error}
+          </p>
+        )}
 
-          <div className={formStyles.actions}>
-            <button
-              type="button"
-              className={formStyles.cancel}
-              onClick={onCancel}
-              disabled={submitting}
-            >
-              キャンセル
-            </button>
-            <button type="submit" className={formStyles.submit} disabled={submitting}>
-              {submitting ? '登録中…' : '登録'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <div className={formStyles.actions}>
+          <button
+            type="button"
+            className={formStyles.cancel}
+            onClick={onCancel}
+            disabled={submitting}
+          >
+            キャンセル
+          </button>
+          <button type="submit" className={formStyles.submit} disabled={submitting}>
+            {submitting ? '登録中…' : '登録'}
+          </button>
+        </div>
+      </form>
+    </Modal>
   )
 }
