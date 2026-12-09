@@ -1654,3 +1654,145 @@ describe('App（ダイアログの開き方）', () => {
     expect(close).toHaveBeenCalledTimes(3)
   })
 })
+
+describe('App（文字の数のチェック）', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  /** GET /api/board にはボードを返し、POST・PATCH は送られた内容をそのまま保存したことにする fetch の偽物 */
+  function mockApi() {
+    const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
+      if (input === '/api/board') return Response.json(board)
+      const body = JSON.parse(init?.body as string) as Record<string, unknown>
+      const cardMatch = /^\/api\/lists\/(\d+)\/cards$/.exec(input)
+      if (cardMatch && init?.method === 'POST') {
+        return Response.json(
+          { id: 99, listId: Number(cardMatch[1]), position: 3, ...body },
+          { status: 201 },
+        )
+      }
+      if (input === '/api/lists' && init?.method === 'POST') {
+        return Response.json({ id: 4, position: 3, ...body }, { status: 201 })
+      }
+      const listMatch = /^\/api\/lists\/(\d+)$/.exec(input)
+      if (listMatch && init?.method === 'PATCH') {
+        return Response.json({ id: Number(listMatch[1]), position: 0, ...body })
+      }
+      throw new Error(`想定していない呼び出し: ${input}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    return fetchMock
+  }
+
+  function sentCalls(fetchMock: ReturnType<typeof mockApi>) {
+    return fetchMock.mock.calls.filter(([, init]) => init?.method !== undefined)
+  }
+
+  /** 入力欄の中身を text に置き換える（長い文字は 1 文字ずつ打つと遅いので、貼り付ける） */
+  async function replaceText(input: HTMLElement, text: string) {
+    await userEvent.clear(input)
+    await userEvent.click(input)
+    await userEvent.paste(text)
+  }
+
+  it('新規登録フォーム：絵文字 500 文字のタイトルは送れる。501 文字なら送らずにメッセージを出す', async () => {
+    const fetchMock = mockApi()
+    render(<App />)
+    await userEvent.click(await screen.findByRole('button', { name: '＋ 新規' }))
+    const dialog = screen.getByRole('dialog', { name: 'カードを登録' })
+    const title = within(dialog).getByRole('textbox', { name: 'タイトル（必須）' })
+
+    await replaceText(title, '😀'.repeat(501))
+    await userEvent.click(within(dialog).getByRole('button', { name: '登録' }))
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(
+      'タイトルは500文字以内で入力してください',
+    )
+    expect(title).toHaveAttribute('aria-invalid', 'true')
+    expect(sentCalls(fetchMock)).toHaveLength(0)
+
+    // 前後の空白は数えない
+    await replaceText(title, `  ${'😀'.repeat(500)}  `)
+    await userEvent.click(within(dialog).getByRole('button', { name: '登録' }))
+    expect(await screen.findByRole('button', { name: '😀'.repeat(500) })).toBeInTheDocument()
+    expect(sentCalls(fetchMock)).toHaveLength(1)
+  })
+
+  it('新規登録フォーム：詳細が 2000 文字より長ければ、送らずに詳細の欄を赤くする', async () => {
+    const fetchMock = mockApi()
+    render(<App />)
+    await userEvent.click(await screen.findByRole('button', { name: '＋ 新規' }))
+    const dialog = screen.getByRole('dialog', { name: 'カードを登録' })
+
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'タイトル（必須）' }), '散歩')
+    const description = within(dialog).getByRole('textbox', { name: '詳細' })
+    await replaceText(description, 'あ'.repeat(2001))
+    await userEvent.click(within(dialog).getByRole('button', { name: '登録' }))
+
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(
+      '詳細は2000文字以内で入力してください',
+    )
+    expect(description).toHaveAttribute('aria-invalid', 'true')
+    expect(sentCalls(fetchMock)).toHaveLength(0)
+  })
+
+  it('リストの「＋ カードを追加」：501 文字なら送らずにメッセージを出す', async () => {
+    const fetchMock = mockApi()
+    render(<App />)
+    const list = await screen.findByRole('region', { name: 'やること' })
+    await userEvent.click(within(list).getByRole('button', { name: '＋ カードを追加' }))
+    const input = within(list).getByRole('textbox', {
+      name: '「やること」に追加するカードのタイトル',
+    })
+
+    await replaceText(input, 'あ'.repeat(501))
+    await userEvent.keyboard('{Enter}')
+
+    expect(within(list).getByRole('alert')).toHaveTextContent(
+      'タイトルは500文字以内で入力してください',
+    )
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    expect(sentCalls(fetchMock)).toHaveLength(0)
+  })
+
+  it('「＋ リストを追加」：絵文字 100 文字は送れる。101 文字なら送らずにメッセージを出す', async () => {
+    const fetchMock = mockApi()
+    render(<App />)
+    await userEvent.click(await screen.findByRole('button', { name: '＋ リストを追加' }))
+    const input = screen.getByRole('textbox', { name: 'リストの名前' })
+
+    await replaceText(input, '😀'.repeat(101))
+    await userEvent.keyboard('{Enter}')
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'リストの名前は100文字以内で入力してください',
+    )
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    expect(sentCalls(fetchMock)).toHaveLength(0)
+
+    await replaceText(input, '😀'.repeat(100))
+    await userEvent.keyboard('{Enter}')
+    expect(await screen.findByRole('region', { name: '😀'.repeat(100) })).toBeInTheDocument()
+  })
+
+  it('リストの名前の書き換え：100 文字より長ければ送らずにメッセージを出し、入力欄のままにする。Esc で取り消せる', async () => {
+    const fetchMock = mockApi()
+    render(<App />)
+    await userEvent.click(await screen.findByRole('button', { name: 'やること' }))
+    const input = screen.getByRole('textbox', { name: 'リストの新しい名前' })
+
+    await replaceText(input, 'あ'.repeat(101))
+    await userEvent.keyboard('{Enter}')
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'リストの名前は100文字以内で入力してください',
+    )
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    expect(input).toHaveFocus()
+    expect(sentCalls(fetchMock)).toHaveLength(0)
+
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('textbox', { name: 'リストの新しい名前' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'やること' })).toHaveFocus()
+    expect(sentCalls(fetchMock)).toHaveLength(0)
+  })
+})

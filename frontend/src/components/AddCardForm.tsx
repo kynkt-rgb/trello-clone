@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import {
+  cardFormError,
   EMPTY_CARD_FORM,
   formValuesToCardInput,
-  TEXT_MAX_LENGTH,
   TEXT_REQUIRED_MESSAGE,
+  TEXT_TOO_LONG_MESSAGE,
 } from '../board/cardForm'
 import type { CardInput } from '../types'
 import styles from './AddCardForm.module.css'
@@ -48,12 +49,14 @@ export function AddCardForm({ listName, onAdd }: Props) {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (saving) return
-    const card = formValuesToCardInput({ ...EMPTY_CARD_FORM, text })
-    if (card === null) {
-      setError(TEXT_REQUIRED_MESSAGE)
+    const values = { ...EMPTY_CARD_FORM, text }
+    const invalid = cardFormError(values)
+    if (invalid !== null) {
+      setError(invalid)
       inputRef.current?.focus()
       return
     }
+    const card = formValuesToCardInput(values)
 
     setError(null)
     setSaving(true)
@@ -103,8 +106,7 @@ export function AddCardForm({ listName, onAdd }: Props) {
         onChange={(event) => setText(event.target.value)}
         placeholder="カードの内容を入力"
         aria-label={`「${listName}」に追加するカードのタイトル`}
-        aria-invalid={error === TEXT_REQUIRED_MESSAGE}
-        maxLength={TEXT_MAX_LENGTH}
+        aria-invalid={error === TEXT_REQUIRED_MESSAGE || error === TEXT_TOO_LONG_MESSAGE}
         autoFocus
       />
       {error && (

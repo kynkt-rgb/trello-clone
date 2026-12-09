@@ -122,6 +122,27 @@ class CardControllerTest {
 	}
 
 	@Test
+	void countsEmojiAsOneCharacterAndIgnoresSurroundingSpaces() throws Exception {
+		// 絵文字も 1 文字として数え、前後の空白は数えない（docs/data.md「6. 入力のチェック」）
+		String emoji = "😀".repeat(500);
+		postCard(1, "{ \"text\": \"" + emoji + "\" }").andExpect(status().isCreated())
+			.andExpect(jsonPath("$.text").value(emoji));
+		postCard(1, "{ \"text\": \"  " + "あ".repeat(500) + "  \" }").andExpect(status().isCreated())
+			.andExpect(jsonPath("$.text").value("あ".repeat(500)));
+		postCard(1, "{ \"text\": \"" + "😀".repeat(501) + "\" }").andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.message").value("タイトルは500文字以内で入力してください"));
+	}
+
+	@Test
+	void countsDescriptionLengthTheSameWay() throws Exception {
+		postCard(1, "{ \"text\": \"タイトル\", \"description\": \"" + "😀".repeat(2000) + "\" }")
+			.andExpect(status().isCreated());
+		postCard(1, "{ \"text\": \"タイトル\", \"description\": \"" + "😀".repeat(2001) + "\" }")
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.message").value("詳細は2000文字以内で入力してください"));
+	}
+
+	@Test
 	void rejectsTooLongDescription() throws Exception {
 		postCard(1, "{ \"text\": \"タイトル\", \"description\": \"" + "あ".repeat(2001) + "\" }")
 			.andExpect(status().isBadRequest())

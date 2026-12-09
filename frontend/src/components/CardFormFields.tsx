@@ -1,4 +1,9 @@
-import { DESCRIPTION_MAX_LENGTH, TEXT_MAX_LENGTH, type CardFormValues } from '../board/cardForm'
+import {
+  DESCRIPTION_TOO_LONG_MESSAGE,
+  TEXT_REQUIRED_MESSAGE,
+  TEXT_TOO_LONG_MESSAGE,
+  type CardFormValues,
+} from '../board/cardForm'
 import { PRIORITY_LABELS } from '../board/cardBadges'
 import type { Priority } from '../types'
 import styles from './CardForm.module.css'
@@ -6,15 +11,18 @@ import styles from './CardForm.module.css'
 type Props = {
   values: CardFormValues
   onChange: (values: CardFormValues) => void
-  /** タイトルが空でエラーになっているとき true（入力欄を赤くする） */
-  textInvalid: boolean
+  /** フォームに出しているエラーのメッセージ。タイトル・詳細のエラーなら、その入力欄を赤くする */
+  error: string | null
 }
 
 /**
  * カードのタイトル・詳細・優先度・期限の入力欄（docs/screens.md DL-02・DL-03）。
  * 新規登録フォームと、詳細ダイアログの編集で同じものを使う。開いたらタイトル欄にカーソルを入れる。
  */
-export function CardFormFields({ values, onChange, textInvalid }: Props) {
+export function CardFormFields({ values, onChange, error }: Props) {
+  const textInvalid = error === TEXT_REQUIRED_MESSAGE || error === TEXT_TOO_LONG_MESSAGE
+  const descriptionInvalid = error === DESCRIPTION_TOO_LONG_MESSAGE
+
   function set<K extends keyof CardFormValues>(key: K, value: CardFormValues[K]) {
     onChange({ ...values, [key]: value })
   }
@@ -29,7 +37,6 @@ export function CardFormFields({ values, onChange, textInvalid }: Props) {
           className={styles.input}
           type="text"
           value={values.text}
-          maxLength={TEXT_MAX_LENGTH}
           onChange={(e) => set('text', e.target.value)}
           aria-invalid={textInvalid}
           autoFocus
@@ -41,9 +48,9 @@ export function CardFormFields({ values, onChange, textInvalid }: Props) {
         <textarea
           className={`${styles.input} ${styles.textarea}`}
           value={values.description}
-          maxLength={DESCRIPTION_MAX_LENGTH}
           rows={4}
           onChange={(e) => set('description', e.target.value)}
+          aria-invalid={descriptionInvalid}
         />
       </label>
 

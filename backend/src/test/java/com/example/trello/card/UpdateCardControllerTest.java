@@ -129,6 +129,16 @@ class UpdateCardControllerTest {
 	}
 
 	@Test
+	void countsEmojiAsOneCharacterAndIgnoresSurroundingSpaces() throws Exception {
+		// 絵文字も 1 文字として数え、前後の空白は数えない（docs/data.md「6. 入力のチェック」）
+		String emoji = "😀".repeat(500);
+		patchCard(2, "{ \"text\": \"  " + emoji + "  \" }").andExpect(status().isOk())
+			.andExpect(jsonPath("$.text").value(emoji));
+		patchCard(2, "{ \"text\": \"" + "😀".repeat(501) + "\" }").andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.message").value("タイトルは500文字以内で入力してください"));
+	}
+
+	@Test
 	void rejectsTooLongDescription() throws Exception {
 		patchCard(2, "{ \"text\": \"タイトル\", \"description\": \"" + "あ".repeat(2001) + "\" }")
 			.andExpect(status().isBadRequest())

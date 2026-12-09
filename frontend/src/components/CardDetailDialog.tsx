@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
 import {
+  cardFormError,
   cardToFormValues,
   formValuesToCardInput,
-  TEXT_REQUIRED_MESSAGE,
   type CardFormValues,
 } from '../board/cardForm'
 import type { BoardList, Card, CardInput } from '../types'
@@ -133,11 +133,12 @@ export function CardDetailDialog({ card, lists, today, onSave, onMove, onDelete,
     event.preventDefault()
     if (saving || values === null) return
 
-    const input = formValuesToCardInput(values)
-    if (input === null) {
-      setError(TEXT_REQUIRED_MESSAGE)
+    const invalid = cardFormError(values)
+    if (invalid !== null) {
+      setError(invalid)
       return
     }
+    const input = formValuesToCardInput(values)
 
     setError(null)
     setSaving(true)
@@ -194,11 +195,7 @@ export function CardDetailDialog({ card, lists, today, onSave, onMove, onDelete,
         <form className={formStyles.form} onSubmit={(event) => void handleSubmit(event)} noValidate>
           <ListSelectField lists={lists} value={listId} onChange={setListId} />
 
-          <CardFormFields
-            values={values}
-            onChange={setValues}
-            textInvalid={error === TEXT_REQUIRED_MESSAGE}
-          />
+          <CardFormFields values={values} onChange={setValues} error={error} />
 
           {error && (
             <p className={formStyles.error} role="alert">
