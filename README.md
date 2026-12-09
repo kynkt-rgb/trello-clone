@@ -41,7 +41,7 @@ flowchart LR
 | [`mock/`](mock/) | 画面モック（HTML / CSS / JavaScript だけで作った、保存しない試作） |
 | `index.html`・`style.css` | 最初に作った、見た目だけのボード。いまは使っていない |
 | [`CLAUDE.md`](CLAUDE.md) | 開発のルール（GitHub の使い方・ポートの決まり） |
-| [`.github/`](.github/) | Issue と Pull Request のテンプレート |
+| [`.github/`](.github/) | Issue と Pull Request のテンプレート、CI（GitHub Actions）の設定 |
 
 ## 必要なもの
 
@@ -124,10 +124,12 @@ docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 --single-transaction -U
 
 | 対象 | コマンド | 補足 |
 |---|---|---|
-| バックエンド | `cd backend && ./gradlew test` | Docker を起動しておく（テスト用の PostgreSQL を Testcontainers が一時的に作る） |
+| バックエンド | `cd backend && ./gradlew check` | 書き方のチェック（Spotless・Checkstyle）とテスト。Docker を起動しておく（テスト用の PostgreSQL を Testcontainers が一時的に作る） |
 | フロントエンド | `cd frontend && npm test` | バックエンドは不要 |
-| フロントエンドの書き方 | `cd frontend && npm run lint && npm run format:check` | ESLint と Prettier |
+| フロントエンドの書き方 | `cd frontend && npm run lint && npm run format:check && npm run typecheck` | ESLint・Prettier・TypeScript の型 |
 | フロントエンドのビルド | `cd frontend && npm run build` | 型のチェックもする |
+
+Pull Request と `main` への push のときは、GitHub Actions（[`.github/workflows/ci.yml`](.github/workflows/ci.yml)）が上のチェックとテストをすべて動かします。
 
 ## API
 

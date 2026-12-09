@@ -35,6 +35,8 @@ Next.js は今回は使いません。
 | PostgreSQL JDBC ドライバー | 42.7 | Java から PostgreSQL につなぐ |
 | JUnit ＋ Spring Boot Test | JUnit 6.1 | テスト |
 | Testcontainers | 2.0 | テストのときだけ、Docker でテスト用の PostgreSQL を起動する |
+| Spotless | 8.12（Gradle プラグイン） | 書き方のチェック（import の並び・使っていない import・行末の空白など） |
+| Checkstyle | 14.5 | バグになりやすい書き方のチェック（Javadoc の位置・空の catch など）。ルールは `backend/config/checkstyle/checkstyle.xml` |
 
 - Spring Boot と Gradle のバージョンは `backend/build.gradle`・`backend/gradle/wrapper/gradle-wrapper.properties` で決めています。
 - Spring Web MVC から Testcontainers までは、Spring Boot 4.2.0 がまとめて決めるバージョンです（自分では書いていません）。Spring Boot を上げると一緒に変わります。
@@ -51,7 +53,7 @@ Next.js は今回は使いません。
 | dnd-kit | @dnd-kit/core 6.3 | カードのドラッグ＆ドロップ（つかむ・落とす場所を決める・ポインターについて動く写しを出す） |
 | fetch（ブラウザの標準機能） | ― | バックエンドの API を呼ぶ |
 | CSS Modules | ―（Vite の標準機能） | 見た目。部品ごとに CSS ファイルを分け、名前がぶつからないようにする |
-| ESLint ＋ Prettier | ESLint 10.16（typescript-eslint 8.74）＋ Prettier 3.10 | コードの書き方のチェックと整形 |
+| ESLint ＋ Prettier | ESLint 10.16（typescript-eslint 8.74）＋ Prettier 3.10 | コードの書き方のチェックと整形。typescript-eslint は型の情報を使うルール（`recommendedTypeChecked`）も使う |
 | Vitest ＋ React Testing Library | Vitest 5.1 ＋ React Testing Library 16.3 | テスト。ブラウザの代わりに jsdom 31 で画面を描画する |
 
 - バージョンは `frontend/package.json` に書いてあり、実際に入る細かいバージョンは `frontend/package-lock.json` で固定しています。
@@ -86,6 +88,7 @@ Next.js は今回は使いません。
 | `frontend/` | React のプロジェクト（Vite で作る） |
 | `compose.yaml` | PostgreSQL を起動するための Docker Compose の設定 |
 | `docs/` | 要件定義書・設計書などのドキュメント |
+| `.github/workflows/ci.yml` | GitHub Actions の CI。Pull Request と `main` への push のときに、フロントエンドとバックエンドのチェック・テストを動かす |
 | `mock/` | 画面モック |
 
 ※ バージョンは、それぞれの環境を作ったとき（2026-12-04〜05）の最新の安定版を確認して決めました。上げるときは、このドキュメントも一緒に直します。
