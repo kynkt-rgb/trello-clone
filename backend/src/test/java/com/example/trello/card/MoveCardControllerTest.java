@@ -125,6 +125,25 @@ class MoveCardControllerTest {
 	}
 
 	@Test
+	void updatesListEnteredAtOnlyOfCardMovedToAnotherList() throws Exception {
+		jdbc.update("UPDATE cards SET list_entered_at = '2000-01-01 00:00:00+00'");
+
+		// 同じリストの中の入れ替えでは変えない
+		moveCard(1, """
+				{ "listId": 1, "position": 2 }
+				""").andExpect(status().isOk());
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM cards WHERE list_entered_at > '2000-01-01 00:00:00+00'",
+				Integer.class)).isZero();
+
+		// 別のリストへ移したカードだけ、データベースの時計で今にする（位置がずれただけのカードは変えない）
+		moveCard(2, """
+				{ "listId": 3, "position": 0 }
+				""").andExpect(status().isOk());
+		assertThat(jdbc.queryForList("SELECT id FROM cards WHERE list_entered_at = now()", Long.class))
+			.containsExactly(2L);
+	}
+
+	@Test
 	void rejectsPositionBeyondEndOfAnotherList() throws Exception {
 		// 「作業中」は 2 枚なので、入れられる位置は 0〜2
 		moveCard(1, """

@@ -196,6 +196,35 @@ class CardControllerTest {
 	}
 
 	@Test
+	void savesRepeatAndTreatsOmittedAsFalse() throws Exception {
+		postCard(1, """
+				{ "text": "ストレッチ", "repeat": true }
+				""").andExpect(status().isCreated()).andExpect(jsonPath("$.repeat").value(true));
+		postCard(1, """
+				{ "text": "買い物", "repeat": null }
+				""").andExpect(status().isCreated()).andExpect(jsonPath("$.repeat").value(false));
+		postCard(1, """
+				{ "text": "洗濯" }
+				""").andExpect(status().isCreated()).andExpect(jsonPath("$.repeat").value(false));
+
+		assertThat(jdbc.queryForList("SELECT text FROM cards WHERE repeat", String.class)).containsExactly("ストレッチ");
+		// 作ったときに、今のリストに入った日時をデータベースの時計で入れる
+		assertThat(jdbc.queryForObject("SELECT list_entered_at = now() FROM cards WHERE text = 'ストレッチ'",
+				Boolean.class)).isTrue();
+	}
+
+	/** 繰り返すかは true・false・null だけ。文字や数は受け付けない。 */
+	@ParameterizedTest
+	@ValueSource(strings = { "\"yes\"", "\"true\"", "1", "0", "{}" })
+	void rejectsRepeatOtherThanBoolean(String repeat) throws Exception {
+		postCard(1, "{ \"text\": \"タイトル\", \"repeat\": " + repeat + " }")
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.message").value("繰り返すかは true か false にしてください"));
+
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM cards WHERE text = 'タイトル'", Integer.class)).isZero();
+	}
+
+	@Test
 	void rejectsInvalidDue() throws Exception {
 		postCard(1, """
 				{ "text": "タイトル", "due": "2026-02-30" }

@@ -16,7 +16,16 @@ function card(
   position: number,
   priority: Card['priority'] = null,
 ): Card {
-  return { id, text: `カード${id}`, description: null, listId, position, priority, due: null }
+  return {
+    id,
+    text: `カード${id}`,
+    description: null,
+    listId,
+    position,
+    priority,
+    due: null,
+    repeat: false,
+  }
 }
 
 const board: Board = {

@@ -26,6 +26,8 @@ export type Card = {
   priority: Priority | null
   /** 期限。"2026-12-10" の形の文字。設定していなければ null */
   due: string | null
+  /** 毎日繰り返すか。true なら、「完了」に入れた次の日に「やること」へ戻る（UC-10） */
+  repeat: boolean
 }
 
 /** ボード全体（すべてのリストとカード） */
@@ -44,4 +46,6 @@ export type CardInput = {
   priority: Priority | null
   /** "2026-12-10" の形の文字 */
   due: string | null
+  /** 毎日繰り返すか */
+  repeat: boolean
 }

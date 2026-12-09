@@ -12,6 +12,9 @@ import jakarta.persistence.LockModeType;
 
 public interface BoardListRepository extends JpaRepository<BoardList, Long> {
 
+	/** その名前のリストのうち、一番左のものを返す（繰り返しのカードを戻すとき、「完了」「やること」を探すのに使う）。 */
+	Optional<BoardList> findFirstByNameOrderByPositionAsc(String name);
+
 	/** すべてのリストを左から順（position の小さい順）に返す。 */
 	List<BoardList> findAllByOrderByPositionAsc();
 

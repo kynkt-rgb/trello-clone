@@ -3,7 +3,16 @@ import type { Card } from '../types'
 import { moveCardLocally, removeCardLocally, replaceListCards, toMovePosition } from './moveCards'
 
 function card(id: number, listId: number, position: number): Card {
-  return { id, text: `カード${id}`, description: null, listId, position, priority: null, due: null }
+  return {
+    id,
+    text: `カード${id}`,
+    description: null,
+    listId,
+    position,
+    priority: null,
+    due: null,
+    repeat: false,
+  }
 }
 
 // リスト 1 = 1, 2, 3 / リスト 2 = 4, 5 / リスト 3 = なし

@@ -27,6 +27,12 @@
   color: #216e4e;
 }
 
+/* ===== 繰り返し ===== */
+.repeat {
+  background: #e9f2ff; /* 青 */
+  color: #0055cc;
+}
+
 /* ===== 期限 ===== */
 .due {
   background: #e9ebee;

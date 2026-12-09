@@ -20,6 +20,7 @@ const board: Board = {
       position: 0,
       priority: 'low',
       due: '2026-12-05',
+      repeat: false,
     },
     {
       id: 2,
@@ -29,6 +30,7 @@ const board: Board = {
       position: 1,
       priority: 'high',
       due: '2026-12-03',
+      repeat: false,
     },
     {
       id: 3,
@@ -38,6 +40,7 @@ const board: Board = {
       position: 2,
       priority: null,
       due: null,
+      repeat: false,
     },
     {
       id: 4,
@@ -47,6 +50,7 @@ const board: Board = {
       position: 0,
       priority: null,
       due: null,
+      repeat: false,
     },
     {
       id: 5,
@@ -56,6 +60,7 @@ const board: Board = {
       position: 1,
       priority: 'medium',
       due: '2026-12-10',
+      repeat: false,
     },
   ],
 }
@@ -177,6 +182,7 @@ describe('App（ボード画面）', () => {
               position: 0,
               priority: null,
               due: null,
+              repeat: false,
             },
           ],
         }),
@@ -238,6 +244,7 @@ describe('App（カードの新規登録）', () => {
       position: 2,
       priority: 'high',
       due: '2026-12-24',
+      repeat: false,
     }
     const fetchMock = mockApi(() => Response.json(saved, { status: 201 }))
 
@@ -271,6 +278,7 @@ describe('App（カードの新規登録）', () => {
             description: '低脂肪のもの',
             priority: 'high',
             due: '2026-12-24',
+            repeat: false,
           }),
         },
       ],
@@ -301,6 +309,7 @@ describe('App（カードの新規登録）', () => {
           position: 3,
           priority: null,
           due: null,
+          repeat: false,
         },
         { status: 201 },
       ),
@@ -313,7 +322,7 @@ describe('App（カードの新規登録）', () => {
     )
 
     expect(postCalls(fetchMock)[0][1]?.body).toBe(
-      JSON.stringify({ text: '散歩', description: null, priority: null, due: null }),
+      JSON.stringify({ text: '散歩', description: null, priority: null, due: null, repeat: false }),
     )
     expect(
       await within(screen.getByRole('region', { name: 'やること' })).findByText('散歩'),
@@ -528,6 +537,7 @@ describe('App（カードの編集）', () => {
       position: 1,
       priority: 'low',
       due: '2026-12-24',
+      repeat: false,
     }
     const fetchMock = mockApi(() => Response.json(saved))
 
@@ -553,6 +563,7 @@ describe('App（カードの編集）', () => {
             description: '図を 2 枚入れる',
             priority: 'low',
             due: '2026-12-24',
+            repeat: false,
           }),
         },
       ],
@@ -579,12 +590,61 @@ describe('App（カードの編集）', () => {
     expect(within(cards[1]).getByText('図を 2 枚入れる')).toBeInTheDocument()
   })
 
+  it('「↻ 毎日繰り返す」をオンにして保存すると true で送り、カードとダイアログに繰り返しを出す', async () => {
+    const fetchMock = mockApi(() => Response.json({ ...board.cards[1], repeat: true }))
+
+    const dialog = await startEditing()
+    const toggle = within(dialog).getByRole('button', { name: '毎日繰り返す' })
+    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    await userEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(within(dialog).getByRole('button', { name: '保存' }))
+
+    const body = JSON.parse(patchCalls(fetchMock)[0][1]?.body as string) as Record<string, unknown>
+    expect(body.repeat).toBe(true)
+    const detail = await screen.findByRole('dialog', { name: 'レポートを書く' })
+    expect(within(detail).getByText('繰り返し').nextElementSibling).toHaveTextContent(
+      '毎日（「完了」に入れると、次の日に「やること」へ戻る）',
+    )
+
+    await userEvent.click(within(detail).getByRole('button', { name: '閉じる' }))
+    const card = screen.getByRole('button', { name: 'レポートを書く' }).closest('article')!
+    expect(within(card).getByText('↻ 毎日')).toBeInTheDocument()
+  })
+
+  it('繰り返しのカードを編集すると、「↻ 毎日繰り返す」は押された状態から始まり、押すとオフで送る', async () => {
+    const repeating = { ...board.cards[1], repeat: true }
+    const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
+      if (input === '/api/board')
+        return Response.json({
+          ...board,
+          cards: board.cards.map((c) => (c.id === 2 ? repeating : c)),
+        })
+      if (input === '/api/cards/2' && init?.method === 'PATCH')
+        return Response.json({ ...repeating, repeat: false })
+      throw new Error(`想定していない呼び出し: ${input}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const dialog = await startEditing()
+    const toggle = within(dialog).getByRole('button', { name: '毎日繰り返す' })
+    expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(toggle)
+    await userEvent.click(within(dialog).getByRole('button', { name: '保存' }))
+
+    const patch = fetchMock.mock.calls.find(([, init]) => init?.method === 'PATCH')
+    expect((JSON.parse(patch?.[1]?.body as string) as Record<string, unknown>).repeat).toBe(false)
+    const detail = await screen.findByRole('dialog', { name: 'レポートを書く' })
+    expect(within(detail).getByText('繰り返し').nextElementSibling).toHaveTextContent('しない')
+  })
+
   it('優先度・期限を「なし」にすると null で送る', async () => {
     const fetchMock = mockApi(() =>
       Response.json({
         ...board.cards[1],
         priority: null,
         due: null,
+        repeat: false,
       }),
     )
 
@@ -594,7 +654,13 @@ describe('App（カードの編集）', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: '保存' }))
 
     expect(patchCalls(fetchMock)[0][1]?.body).toBe(
-      JSON.stringify({ text: 'レポートを書く', description: null, priority: null, due: null }),
+      JSON.stringify({
+        text: 'レポートを書く',
+        description: null,
+        priority: null,
+        due: null,
+        repeat: false,
+      }),
     )
     const detail = await screen.findByRole('dialog', { name: 'レポートを書く' })
     expect(within(detail).getByText('優先度').nextElementSibling).toHaveTextContent('なし')
@@ -1537,6 +1603,7 @@ describe('App（リストの「＋ カードを追加」）', () => {
             description: null,
             priority: null,
             due: null,
+            repeat: false,
           }),
         },
       ],
@@ -1575,12 +1642,41 @@ describe('App（リストの「＋ カードを追加」）', () => {
     const card = (await screen.findByRole('button', { name: '急ぎの仕事' })).closest('article')!
     expect(within(card).getByText('高')).toBeInTheDocument()
     const body = JSON.parse(postCalls(fetchMock)[0][1]?.body as string) as Record<string, unknown>
-    expect(body).toEqual({ text: '急ぎの仕事', description: null, priority: 'high', due: null })
+    expect(body).toEqual({
+      text: '急ぎの仕事',
+      description: null,
+      priority: 'high',
+      due: null,
+      repeat: false,
+    })
 
     await userEvent.click(await addButtonOf('作業中'))
     expect(
       within(screen.getByRole('region', { name: '作業中' })).getByRole('radio', { name: 'なし' }),
     ).toBeChecked()
+  })
+
+  it('「↻ 毎日繰り返す」をオンにして作ると true で送り、カードに「↻ 毎日」を出す。次に開くとオフに戻っている', async () => {
+    const fetchMock = mockApi(created)
+    render(<App />)
+
+    await userEvent.click(await addButtonOf('やること'))
+    const list = screen.getByRole('region', { name: 'やること' })
+    await userEvent.keyboard('ストレッチ')
+    await userEvent.click(within(list).getByRole('button', { name: '毎日繰り返す' }))
+    await userEvent.click(within(list).getByRole('button', { name: '追加' }))
+
+    const card = (await screen.findByRole('button', { name: 'ストレッチ' })).closest('article')!
+    expect(within(card).getByText('↻ 毎日')).toBeInTheDocument()
+    const body = JSON.parse(postCalls(fetchMock)[0][1]?.body as string) as Record<string, unknown>
+    expect(body.repeat).toBe(true)
+
+    await userEvent.click(await addButtonOf('やること'))
+    expect(
+      within(screen.getByRole('region', { name: 'やること' })).getByRole('button', {
+        name: '毎日繰り返す',
+      }),
+    ).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('優先度はキーボードでも選べる（Tab でボタンに移り、矢印キーで選ぶ）', async () => {

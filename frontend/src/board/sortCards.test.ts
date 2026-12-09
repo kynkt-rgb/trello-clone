@@ -3,7 +3,16 @@ import type { Card, Priority } from '../types'
 import { sortCards } from './sortCards'
 
 function card(id: number, priority: Priority | null, due: string | null): Card {
-  return { id, text: `カード${id}`, description: null, listId: 1, position: id, priority, due }
+  return {
+    id,
+    text: `カード${id}`,
+    description: null,
+    listId: 1,
+    position: id,
+    priority,
+    due,
+    repeat: false,
+  }
 }
 
 const ids = (cards: Card[]) => cards.map((c) => c.id)
