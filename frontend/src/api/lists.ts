@@ -46,3 +46,24 @@ export async function deleteList(id: number): Promise<void> {
     throw new Error(await errorMessage(response, 'リストを削除できませんでした'))
   }
 }
+
+/**
+ * リストを、送った id の順（左から）に並べ直して、データベースに保存する（UC-11 リストを並べ替える）。
+ * サーバーが並べ直したあとのすべてのリスト（左から順）を返す。
+ * 保存できなかったときは、画面にそのまま出せる日本語のメッセージで Error を投げる。
+ */
+export async function reorderLists(listIds: number[]): Promise<BoardList[]> {
+  const response = await request('/api/board/list-order', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ listIds }),
+  })
+  if (!response.ok) {
+    throw new Error(await errorMessage(response, 'リストを並べ替えられませんでした'))
+  }
+  const data = await readJson<{ lists: BoardList[] }>(
+    response,
+    '並べ替えたリストのデータを読み取れませんでした。',
+  )
+  return data.lists
+}

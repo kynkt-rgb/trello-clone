@@ -10,17 +10,18 @@ import {
   type Announcements,
   type DragStartEvent,
 } from '@dnd-kit/core'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { toDateString } from '../board/cardBadges'
 import { groupCardsByList } from '../board/groupCards'
 import { toMovePosition, type DropTarget } from '../board/moveCards'
+import { toListMovePosition } from '../board/moveLists'
 import type { SortKey } from '../board/sortCards'
 import type { FocusTargetRefs } from '../hooks/useFocusTargets'
 import type { Board as BoardData, BoardList, Card, CardInput } from '../types'
 import { AddListForm } from './AddListForm'
 import styles from './Board.module.css'
 import { CardPreview } from './CardItem'
-import { ListColumn } from './ListColumn'
+import { ListColumn, ListPreview } from './ListColumn'
 
 type Props = {
   board: BoardData
@@ -33,6 +34,11 @@ type Props = {
    * position は、移すカードを抜いたあとの移動先のリストの並びで数える。今の場所と変わらないときは呼ばない。
    */
   onMoveCard: (card: Card, listId: number, position: number) => void
+  /**
+   * リストをドラッグ＆ドロップで動かしたときに呼ぶ（UC-11 リストを並べ替える）。
+   * position は、移したあとの左からの位置（0 から数える）。今の場所と変わらないときは呼ばない。
+   */
+  onMoveList: (listId: number, position: number) => void
   /** リストの「⇅」メニューで並べ方を選んだときに呼ぶ（UC-09 カードを並び替える） */
   onSortCards: (listId: number, key: SortKey) => void
   /** 「＋ リストを追加」で名前を入れて「追加」を押したときに呼ぶ（UC-05）。失敗したら Error を投げる */
@@ -53,12 +59,17 @@ type Props = {
  * - 5px 以上動かしたらドラッグを始める。それより少なければ、ふつうのクリック（詳細を開く）になる
  * - 落とせるのはリストの上だけ。リストの外で離したら、元の場所に戻る
  * - どのカードの前に入るかは、ポインターの高さと、そのリストのカードの真ん中の高さを比べて決める
+ *
+ * リストも、タイトルの部分をつかんで左右に動かせる（docs/screens.md 2-2 No.2、UC-11）。
+ * - どのリストの前に入るかは、ポインターの横の位置と、各リストの真ん中の横の位置を比べて決める（ボードのどこで離してもよい）
+ * - 入る位置に青い縦線を出す。落としても場所が変わらないときは出さない
  */
 export function Board({
   board,
   focusTargetRefs,
   onOpenCard,
   onMoveCard,
+  onMoveList,
   onSortCards,
   onAddList,
   onRenameList,
@@ -73,12 +84,25 @@ export function Board({
   // つかんでいるカードと、落とそうとしている場所
   const [activeCard, setActiveCard] = useState<Card | null>(null)
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null)
+  // つかんでいるリストと、何番目のリストの前に入るか（UC-11）
+  const [activeList, setActiveList] = useState<BoardList | null>(null)
+  const [listDropIndex, setListDropIndex] = useState<number | null>(null)
 
   function handleDragStart(event: DragStartEvent) {
+    const list = event.active.data.current?.list as BoardList | undefined
+    if (list) {
+      setActiveList(list)
+      return
+    }
     setActiveCard((event.active.data.current?.card as Card | undefined) ?? null)
   }
 
   function handleDragMove(event: DragMoveEvent) {
+    if (activeList) {
+      const index = listDropIndexOf(event)
+      setListDropIndex((prev) => (prev === index ? prev : index))
+      return
+    }
     const next = dropTargetOf(event)
     // 場所が変わったときだけ書き換える（ポインターが動くたびに描き直さない）
     setDropTarget((prev) =>
@@ -87,6 +111,12 @@ export function Board({
   }
 
   function handleDragEnd(event: DragEndEvent) {
+    if (activeList) {
+      const position = toListMovePosition(board.lists, activeList.id, listDropIndexOf(event))
+      if (position !== null) onMoveList(activeList.id, position)
+      resetDrag()
+      return
+    }
     const target = dropTargetOf(event)
     if (activeCard && target) {
       const position = toMovePosition(activeCard, target, cardsByList.get(target.listId) ?? [])
@@ -98,6 +128,8 @@ export function Board({
   function resetDrag() {
     setActiveCard(null)
     setDropTarget(null)
+    setActiveList(null)
+    setListDropIndex(null)
   }
 
   /** 青い線を出す位置。落としても今の場所と変わらないときは出さない */
@@ -107,21 +139,46 @@ export function Board({
     return position === null ? null : dropTarget.index
   }
 
+  /** リストの青い縦線を出す位置。落としても今の場所と変わらないときは出さない */
+  const listLineIndex =
+    activeList &&
+    listDropIndex !== null &&
+    toListMovePosition(board.lists, activeList.id, listDropIndex) !== null
+      ? listDropIndex
+      : null
+  const listDropLine = <div className={styles.listDropLine} aria-hidden="true" />
+
   // 画面読み上げソフトに伝える文（dnd-kit のままだと英語で id を読むので、カードとリストの名前で日本語にする）
   const listName = (listId: unknown) => board.lists.find((l) => l.id === listId)?.name ?? ''
   const cardText = (data: Record<string, unknown> | undefined) =>
     (data?.card as Card | undefined)?.text ?? ''
+  const draggedList = (data: Record<string, unknown> | undefined) =>
+    (data?.list as BoardList | undefined)?.name
   const announcements: Announcements = {
-    onDragStart: ({ active }) => `「${cardText(active.data.current)}」をつかみました。`,
-    onDragOver: ({ active, over }) =>
-      over
+    onDragStart: ({ active }) => {
+      const list = draggedList(active.data.current)
+      if (list !== undefined) return `リスト「${list}」をつかみました。`
+      return `「${cardText(active.data.current)}」をつかみました。`
+    },
+    onDragOver: ({ active, over }) => {
+      const list = draggedList(active.data.current)
+      if (list !== undefined) return `リスト「${list}」を動かしています。`
+      return over
         ? `「${cardText(active.data.current)}」は「${listName(over.data.current?.listId)}」の上にあります。`
-        : `「${cardText(active.data.current)}」はリストの外にあります。`,
-    onDragEnd: ({ active, over }) =>
-      over
+        : `「${cardText(active.data.current)}」はリストの外にあります。`
+    },
+    onDragEnd: ({ active, over }) => {
+      const list = draggedList(active.data.current)
+      if (list !== undefined) return `リスト「${list}」を置きました。`
+      return over
         ? `「${cardText(active.data.current)}」を「${listName(over.data.current?.listId)}」に置きました。`
-        : `「${cardText(active.data.current)}」を元の場所に戻しました。`,
-    onDragCancel: ({ active }) => `「${cardText(active.data.current)}」を元の場所に戻しました。`,
+        : `「${cardText(active.data.current)}」を元の場所に戻しました。`
+    },
+    onDragCancel: ({ active }) => {
+      const list = draggedList(active.data.current)
+      if (list !== undefined) return `リスト「${list}」を元の場所に戻しました。`
+      return `「${cardText(active.data.current)}」を元の場所に戻しました。`
+    },
   }
 
   return (
@@ -135,25 +192,31 @@ export function Board({
       onDragCancel={resetDrag}
     >
       <main className={styles.board}>
-        {board.lists.map((list) => (
-          <ListColumn
-            key={list.id}
-            list={list}
-            cards={cardsByList.get(list.id) ?? []}
-            today={today}
-            focusTargetRefs={focusTargetRefs}
-            onOpenCard={onOpenCard}
-            isDropTarget={activeCard !== null && dropTarget?.listId === list.id}
-            dropLineIndex={dropLineIndexOf(list.id)}
-            onSortCards={onSortCards}
-            onRenameList={onRenameList}
-            onDeleteList={onDeleteList}
-            onAddCard={onAddCard}
-          />
+        {board.lists.map((list, i) => (
+          <Fragment key={list.id}>
+            {listLineIndex === i && listDropLine}
+            <ListColumn
+              list={list}
+              cards={cardsByList.get(list.id) ?? []}
+              today={today}
+              focusTargetRefs={focusTargetRefs}
+              onOpenCard={onOpenCard}
+              isDropTarget={activeCard !== null && dropTarget?.listId === list.id}
+              dropLineIndex={dropLineIndexOf(list.id)}
+              onSortCards={onSortCards}
+              onRenameList={onRenameList}
+              onDeleteList={onDeleteList}
+              onAddCard={onAddCard}
+            />
+          </Fragment>
         ))}
+        {listLineIndex === board.lists.length && listDropLine}
         <AddListForm onAdd={onAddList} buttonRef={focusTargetRefs?.addListButton} />
       </main>
-      <DragOverlay>{activeCard && <CardPreview card={activeCard} today={today} />}</DragOverlay>
+      <DragOverlay>
+        {activeCard && <CardPreview card={activeCard} today={today} />}
+        {activeList && <ListPreview list={activeList} />}
+      </DragOverlay>
     </DndContext>
   )
 }
@@ -175,4 +238,19 @@ function dropTargetOf(event: DragMoveEvent | DragEndEvent): DropTarget | null {
     if (rect.top + rect.height / 2 < pointerY) index++
   })
   return { listId, index }
+}
+
+/**
+ * リストをドラッグしているとき、何番目のリストの前に入るか（UC-11）。
+ * ポインターより真ん中が左にあるリストの数（動かしているリスト自身も数える）。ボードのどこで離してもよい。
+ */
+function listDropIndexOf(event: DragMoveEvent | DragEndEvent): number {
+  const start = event.activatorEvent as PointerEvent
+  const pointerX = start.clientX + event.delta.x
+  let index = 0
+  document.querySelectorAll('[data-list-id]').forEach((list) => {
+    const rect = list.getBoundingClientRect()
+    if (rect.left + rect.width / 2 < pointerX) index++
+  })
+  return index
 }

@@ -1,6 +1,10 @@
 package com.example.trello.list;
 
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -97,6 +101,42 @@ public class ListService {
 			rest.get(i).moveTo(i);
 		}
 		listRepository.flush();
+	}
+
+
+	/**
+	 * リストを、送られた id の順（左から）に並べ直す（UC-11 リストを並べ替える）。position を 0 から振り直す。
+	 * 送られた id が、すべてのリストを過不足なく 1 回ずつ含んでいるかを確かめてから保存する。
+	 * 画面が古いまま（別の画面でリストを足した・消したなど）だと合わないので、そのときは 400 にして読み込み直してもらう。
+	 *
+	 * 同時に操作しても並び順が崩れないよう、リストの削除と同じく、先に lists テーブル（リストの追加と順番待ち）、
+	 * 次にすべてのリストの行を id の順にロックする。
+	 *
+	 * @throws BadRequestException 送られた id が、すべてのリストと合わないとき
+	 */
+	@Transactional
+	public ReorderListsResponse reorder(ReorderListsRequest request) {
+		listRepository.lockTable();
+		List<BoardList> lists = listRepository.findAllWithLockByOrderByIdAsc();
+
+		List<Long> listIds = request.listIds();
+		Set<Long> requested = new HashSet<>(listIds);
+		if (requested.size() != listIds.size()) {
+			throw new BadRequestException("同じリストが 2 回以上入っています");
+		}
+		Map<Long, BoardList> byId = new HashMap<>();
+		lists.forEach(l -> byId.put(l.getId(), l));
+		if (!requested.equals(byId.keySet())) {
+			throw new BadRequestException("並べるリストが、ボードのリストと合っていません。ボードを読み込み直してください");
+		}
+
+		for (int i = 0; i < listIds.size(); i++) {
+			byId.get(listIds.get(i)).moveTo(i);
+		}
+		listRepository.flush();
+
+		return new ReorderListsResponse(
+				listRepository.findAllByOrderByPositionAsc().stream().map(ListResponse::from).toList());
 	}
 
 }

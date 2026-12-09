@@ -2,7 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchBoard } from '../api/board'
 import { deleteCard, moveCard, reorderCards } from '../api/cards'
-import { deleteList, updateList } from '../api/lists'
+import { deleteList, reorderLists, updateList } from '../api/lists'
 import type { Board, Card } from '../types'
 import { useBoard } from './useBoard'
 
@@ -131,6 +131,46 @@ describe('useBoard', () => {
 
     expect(hook.result.current.notice).toBe('保存できませんでした。 ボードを読み込み直しました。')
     await waitFor(() => expect(boardOf(hook).lists[0].name).toBe('やること'))
+  })
+
+  it('リストのドラッグは、先に画面を並べ替えてから保存し、サーバーの並びにそろえる', async () => {
+    const hook = await renderLoaded()
+    let resolveSave: (lists: Board['lists']) => void = () => {}
+    vi.mocked(reorderLists).mockReturnValue(new Promise((resolve) => (resolveSave = resolve)))
+
+    let saving: Promise<void> = Promise.resolve()
+    act(() => {
+      saving = hook.result.current.moveListByDrag(2, 0)
+    })
+    // 保存が終わる前に、並べ替わっている
+    expect(boardOf(hook).lists).toEqual([
+      { id: 2, name: '作業中', position: 0 },
+      { id: 1, name: 'やること', position: 1 },
+    ])
+    expect(reorderLists).toHaveBeenCalledWith([2, 1])
+
+    await act(async () => {
+      resolveSave([
+        { id: 2, name: '作業中（サーバー）', position: 0 },
+        { id: 1, name: 'やること', position: 1 },
+      ])
+      await saving
+    })
+    expect(boardOf(hook).lists[0].name).toBe('作業中（サーバー）')
+    // カードはそのまま
+    expect(boardOf(hook).cards).toEqual(board.cards)
+  })
+
+  it('リストの並べ替えの保存に失敗したら、メッセージを出してボードを読み込み直す', async () => {
+    const hook = await renderLoaded()
+    vi.mocked(reorderLists).mockRejectedValue(new Error('リストを並べ替えられませんでした。'))
+
+    await act(() => hook.result.current.moveListByDrag(2, 0))
+
+    expect(hook.result.current.notice).toBe(
+      'リストを並べ替えられませんでした。 ボードを読み込み直しました。',
+    )
+    await waitFor(() => expect(boardOf(hook).lists.map((l) => l.id)).toEqual([1, 2]))
   })
 
   it('リストを消したら、中のカードも消し、残りのリストを左に詰める', async () => {

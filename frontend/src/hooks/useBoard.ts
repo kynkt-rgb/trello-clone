@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { fetchBoard } from '../api/board'
 import { createCard, deleteCard, moveCard, reorderCards, updateCard } from '../api/cards'
-import { createList, deleteList, updateList } from '../api/lists'
+import { createList, deleteList, reorderLists, updateList } from '../api/lists'
 import { moveCardLocally, removeCardLocally, replaceListCards } from '../board/moveCards'
+import { moveListLocally } from '../board/moveLists'
 import { sortCards, type SortKey } from '../board/sortCards'
 import type { Board, BoardList, Card, CardInput } from '../types'
 
@@ -21,7 +22,7 @@ function errorMessage(error: unknown, fallback: string): string {
  * 保存の仕方は 2 通りある。
  * - フォーム・ダイアログから呼ぶもの（addCard・saveCard・moveCardToList・addList・deleteList・deleteCard）：
  *   保存できてから画面を書き換える。失敗したときは Error をそのまま投げ、呼んだ側がメッセージを出す（入力は残る）
- * - ボードの上の操作（moveCardByDrag・sortListCards・renameList）：先に画面を書き換えてから保存する（docs/screens.md 3-2）。
+ * - ボードの上の操作（moveCardByDrag・moveListByDrag・sortListCards・renameList）：先に画面を書き換えてから保存する（docs/screens.md 3-2）。
  *   失敗したときは notice にメッセージを入れ、ボードを読み込み直す（画面をデータベースの中身に戻す）
  */
 export function useBoard() {
@@ -178,6 +179,20 @@ export function useBoard() {
     }
   }
 
+  /** ドラッグ＆ドロップで動かしたリストを、position の場所へ移して保存する（UC-11 リストを並べ替える） */
+  async function moveListByDrag(listId: number, position: number) {
+    if (state.status !== 'success') return
+    const moved = moveListLocally(state.board.lists, listId, position)
+    setNotice(null)
+    updateLists(() => moved)
+    try {
+      const saved = await reorderLists(moved.map((list) => list.id))
+      updateLists(() => saved)
+    } catch (e: unknown) {
+      failAndRefresh(e, 'リストを並べ替えられませんでした。')
+    }
+  }
+
   /** リストを中のカードごと消し、残りのリストを左に詰める（UC-07 リストを削除する） */
   async function removeList(listId: number) {
     await deleteList(listId)
@@ -200,6 +215,7 @@ export function useBoard() {
     sortListCards,
     addList,
     renameList,
+    moveListByDrag,
     removeList,
   }
 }

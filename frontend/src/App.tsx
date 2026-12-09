@@ -155,6 +155,7 @@ function App() {
           onOpenCard={openCardDetail}
           // どれも失敗したときは中でメッセージを出すので、終わるのを待たない
           onMoveCard={(card, listId, position) => void board.moveCardByDrag(card, listId, position)}
+          onMoveList={(listId, position) => void board.moveListByDrag(listId, position)}
           onSortCards={(listId, key) => void board.sortListCards(listId, key)}
           onRenameList={(listId, name) => void board.renameList(listId, name)}
           onAddList={board.addList}
