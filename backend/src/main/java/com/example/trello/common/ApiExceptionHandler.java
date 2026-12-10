@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import com.example.trello.card.Priority;
+import com.example.trello.card.Repeat;
 
 import tools.jackson.databind.exc.MismatchedInputException;
 
@@ -38,7 +39,7 @@ public class ApiExceptionHandler {
 		return new ErrorResponse(message);
 	}
 
-	/** JSON として読めない、優先順位が決まった値でない、繰り返すかが true・false でない、期限が正しい日付でない、など。 */
+	/** JSON として読めない、優先順位が決まった値でない、繰り返しが決まった値でない、期限が正しい日付でない、など。 */
 	@ExceptionHandler(HttpMessageNotReadableException.class)
 	@ResponseStatus(HttpStatus.BAD_REQUEST)
 	public ErrorResponse handleNotReadable(HttpMessageNotReadableException e) {
@@ -46,17 +47,11 @@ public class ApiExceptionHandler {
 			if (mismatch.getTargetType() == Priority.class) {
 				return new ErrorResponse("優先順位は high・medium・low のどれかにしてください");
 			}
-			if (mismatch.getTargetType() == Boolean.class && isField(mismatch, "repeat")) {
-				return new ErrorResponse("繰り返すかは true か false にしてください");
+			if (mismatch.getTargetType() == Repeat.class) {
+				return new ErrorResponse("繰り返しは daily・every_other_day のどちらかにしてください");
 			}
 		}
 		return new ErrorResponse("送られたデータの形が正しくありません（期限は 2026-12-10 の形の日付にしてください）");
-	}
-
-	/** 読めなかった値が、その名前の項目のものか */
-	private static boolean isField(MismatchedInputException e, String name) {
-		var path = e.getPath();
-		return !path.isEmpty() && name.equals(path.get(path.size() - 1).getPropertyName());
 	}
 
 	/** URL の id が数字でないとき（/api/lists/abc/cards など）。 */

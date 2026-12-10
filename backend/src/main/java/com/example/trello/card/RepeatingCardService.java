@@ -13,7 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.example.trello.list.BoardListRepository;
 
 /**
- * 繰り返しのカードを、「完了」から「やること」へ戻す（UC-10 カードを毎日繰り返す）。
+ * 繰り返しのカードを、「完了」から「やること」へ戻す（UC-10 カードを繰り返す）。
  * ボードを読み込むとき（{@code GET /api/board}）に呼ぶ。何度呼んでも、戻す時期が来たカードを 1 回戻すだけ。
  */
 @Service
@@ -35,7 +35,7 @@ public class RepeatingCardService {
 	}
 
 	/**
-	 * 「完了」にある、戻す時期が来た繰り返しのカード（「繰り返す」がオンで、「完了」に入った日付が今日より前。日本時間）を、
+	 * 「完了」にある、戻す時期が来た繰り返しのカード（毎日なら「完了」に入った日の次の日以降、1日おきなら 2 日後以降。日本時間）を、
 	 * 「やること」の一番上へ移す。何枚かあるときは「完了」での並び順のまま入れる。
 	 * 2 つのリストの position を 0 から振り直し、移したカードの「今のリストに入った日時」を今にする。
 	 *

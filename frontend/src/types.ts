@@ -4,6 +4,9 @@
 /** 優先順位。設定していなければ null */
 export type Priority = 'high' | 'medium' | 'low'
 
+/** カードの繰り返し（UC-10）。daily：毎日 / every_other_day：1日おき */
+export type Repeat = 'daily' | 'every_other_day'
+
 /** リスト（列）1つ分 */
 export type BoardList = {
   id: number
@@ -26,8 +29,8 @@ export type Card = {
   priority: Priority | null
   /** 期限。"2026-12-10" の形の文字。設定していなければ null */
   due: string | null
-  /** 毎日繰り返すか。true なら、「完了」に入れた次の日に「やること」へ戻る（UC-10） */
-  repeat: boolean
+  /** 繰り返し。毎日なら「完了」に入れた次の日に、1日おきなら 2 日後に「やること」へ戻る（UC-10）。繰り返さなければ null */
+  repeat: Repeat | null
 }
 
 /** ボード全体（すべてのリストとカード） */
@@ -46,6 +49,6 @@ export type CardInput = {
   priority: Priority | null
   /** "2026-12-10" の形の文字 */
   due: string | null
-  /** 毎日繰り返すか */
-  repeat: boolean
+  /** 繰り返し。繰り返さなければ null */
+  repeat: Repeat | null
 }

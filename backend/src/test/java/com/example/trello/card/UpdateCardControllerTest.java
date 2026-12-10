@@ -103,15 +103,16 @@ class UpdateCardControllerTest {
 	@Test
 	void updatesRepeatAndTurnsItOffWhenOmitted() throws Exception {
 		patchCard(2, """
-				{ "text": "レポートを書く", "repeat": true }
-				""").andExpect(status().isOk()).andExpect(jsonPath("$.repeat").value(true));
-		assertThat(jdbc.queryForObject("SELECT repeat FROM cards WHERE id = 2", Boolean.class)).isTrue();
+				{ "text": "レポートを書く", "repeat": "every_other_day" }
+				""").andExpect(status().isOk()).andExpect(jsonPath("$.repeat").value("every_other_day"));
+		assertThat(jdbc.queryForObject("SELECT repeat FROM cards WHERE id = 2", String.class))
+			.isEqualTo("every_other_day");
 
 		// 送らなかったら、ほかの項目と同じく「設定なし」（繰り返さない）になる
 		patchCard(2, """
 				{ "text": "レポートを書く" }
-				""").andExpect(status().isOk()).andExpect(jsonPath("$.repeat").value(false));
-		assertThat(jdbc.queryForObject("SELECT repeat FROM cards WHERE id = 2", Boolean.class)).isFalse();
+				""").andExpect(status().isOk()).andExpect(jsonPath("$.repeat").value(nullValue()));
+		assertThat(jdbc.queryForObject("SELECT repeat FROM cards WHERE id = 2", String.class)).isNull();
 	}
 
 	@Test

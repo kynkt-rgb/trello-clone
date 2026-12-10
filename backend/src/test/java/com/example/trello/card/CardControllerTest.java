@@ -196,30 +196,34 @@ class CardControllerTest {
 	}
 
 	@Test
-	void savesRepeatAndTreatsOmittedAsFalse() throws Exception {
+	void savesRepeatAndTreatsOmittedAsNotRepeating() throws Exception {
 		postCard(1, """
-				{ "text": "ストレッチ", "repeat": true }
-				""").andExpect(status().isCreated()).andExpect(jsonPath("$.repeat").value(true));
+				{ "text": "ストレッチ", "repeat": "daily" }
+				""").andExpect(status().isCreated()).andExpect(jsonPath("$.repeat").value("daily"));
+		postCard(1, """
+				{ "text": "水やり", "repeat": "every_other_day" }
+				""").andExpect(status().isCreated()).andExpect(jsonPath("$.repeat").value("every_other_day"));
 		postCard(1, """
 				{ "text": "買い物", "repeat": null }
-				""").andExpect(status().isCreated()).andExpect(jsonPath("$.repeat").value(false));
+				""").andExpect(status().isCreated()).andExpect(jsonPath("$.repeat").value(nullValue()));
 		postCard(1, """
 				{ "text": "洗濯" }
-				""").andExpect(status().isCreated()).andExpect(jsonPath("$.repeat").value(false));
+				""").andExpect(status().isCreated()).andExpect(jsonPath("$.repeat").value(nullValue()));
 
-		assertThat(jdbc.queryForList("SELECT text FROM cards WHERE repeat", String.class)).containsExactly("ストレッチ");
+		assertThat(jdbc.queryForList("SELECT text || ':' || repeat FROM cards WHERE repeat IS NOT NULL", String.class))
+			.containsExactlyInAnyOrder("ストレッチ:daily", "水やり:every_other_day");
 		// 作ったときに、今のリストに入った日時をデータベースの時計で入れる
 		assertThat(jdbc.queryForObject("SELECT list_entered_at = now() FROM cards WHERE text = 'ストレッチ'",
 				Boolean.class)).isTrue();
 	}
 
-	/** 繰り返すかは true・false・null だけ。文字や数は受け付けない。 */
+	/** 繰り返しは "daily"・"every_other_day"・null だけ。ほかの文字・true・数は受け付けない。 */
 	@ParameterizedTest
-	@ValueSource(strings = { "\"yes\"", "\"true\"", "1", "0", "{}" })
-	void rejectsRepeatOtherThanBoolean(String repeat) throws Exception {
+	@ValueSource(strings = { "\"weekly\"", "\"DAILY\"", "\"\"", "true", "false", "1", "0", "{}" })
+	void rejectsUnknownRepeat(String repeat) throws Exception {
 		postCard(1, "{ \"text\": \"タイトル\", \"repeat\": " + repeat + " }")
 			.andExpect(status().isBadRequest())
-			.andExpect(jsonPath("$.message").value("繰り返すかは true か false にしてください"));
+			.andExpect(jsonPath("$.message").value("繰り返しは daily・every_other_day のどちらかにしてください"));
 
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM cards WHERE text = 'タイトル'", Integer.class)).isZero();
 	}

@@ -30,7 +30,7 @@ erDiagram
         integer position "リストの中での並び順"
         varchar priority "優先順位（なしは NULL）"
         date due "期限（なしは NULL）"
-        boolean repeat "毎日繰り返すか"
+        varchar repeat "繰り返し（しないは NULL）"
         timestamptz list_entered_at "今のリストに入った日時"
         timestamptz created_at "作った日時"
         timestamptz updated_at "最後に変えた日時"
@@ -67,7 +67,7 @@ erDiagram
 | position | INTEGER | 必須 | リストの中で上から何番目か（0から数える） | `0` |
 | priority | VARCHAR(10) | `high`・`medium`・`low` のどれか（CHECK 制約）。設定していなければ NULL | 優先順位（高・中・低） | `high` |
 | due | DATE | 設定していなければ NULL | 期限 | `2026-12-10` |
-| repeat | BOOLEAN | 必須。はじめは false | 毎日繰り返すか（UC-10）。true なら、「完了」に入れた次の日に「やること」へ戻す | `true` |
+| repeat | VARCHAR(20) | `daily`・`every_other_day` のどれか。繰り返さなければ NULL | 繰り返し（UC-10）。`daily`（毎日）なら「完了」に入れた次の日に、`every_other_day`（1日おき）なら 2 日後に「やること」へ戻す | `daily` |
 | list_entered_at | TIMESTAMPTZ | 必須 | 今のリストに入った日時（作ったとき・別のリストへ移したときに、データベースの時計で入れる）。繰り返しのカードを戻すかどうかの判断に使う。API では返さない | `2026-12-09 21:00:00+09` |
 | created_at | TIMESTAMPTZ | 必須 | 作った日時 | `2026-12-03 10:00:00+09` |
 | updated_at | TIMESTAMPTZ | 必須 | 最後に変えた日時 | `2026-12-03 10:05:00+09` |
@@ -87,6 +87,7 @@ erDiagram
 | `V2__insert_default_lists.sql` | 最初の3つのリスト（「やること」「作業中」「完了」）を入れる |
 | `V3__add_card_description.sql` | `cards` に `description`（詳細）の列を足す |
 | `V4__add_card_repeat.sql` | `cards` に `repeat`（毎日繰り返すか）と `list_entered_at`（今のリストに入った日時）の列を足す。今あるカードの `list_entered_at` は `updated_at` にする |
+| `V5__change_card_repeat_to_interval.sql` | `cards.repeat` を true・false から `daily`・`every_other_day`・NULL に変える（「1日おき」を足すため）。true だったカードは `daily`、false だったカードは NULL にする |
 
 - 最初の3つのリストは、データベースを初めて作ったときに1回だけ入ります。リストを全部消しても、自動で作り直すことはありません。
 - テーブルを変えたくなったときは、前のファイルを書き換えずに、`V3__...sql` のように新しいファイルを足します。
@@ -98,13 +99,13 @@ erDiagram
 | 操作 | ユースケース | メソッド・URL | 送るデータ | 返すデータ |
 |---|---|---|---|---|
 | ボードを読み込む | UC-01・UC-10 | `GET /api/board` | なし | すべてのリストとカード（下の例を参照）。返す前に、戻す時期が来た繰り返しのカードを「やること」へ戻す |
-| カードを追加 | UC-02 | `POST /api/lists/{listId}/cards` | `{ "text": "...", "description": "...", "priority": "high", "due": "2026-12-10", "repeat": true }`（`text` 以外は省略・null 可。`repeat` の省略・null は false） | 作ったカード（201 Created） |
+| カードを追加 | UC-02 | `POST /api/lists/{listId}/cards` | `{ "text": "...", "description": "...", "priority": "high", "due": "2026-12-10", "repeat": "daily" }`（`text` 以外は省略・null 可。`repeat` の省略・null は「繰り返さない」） | 作ったカード（201 Created） |
 | カードを削除 | UC-03 | `DELETE /api/cards/{id}` | なし | なし（204 No Content） |
 | カードを移動 | UC-04 | `PUT /api/cards/{id}/move` | `{ "listId": 2, "position": 0 }`（移動先のリストと、その中の位置。0 が一番上） | `{ "cards": [...] }`：移動元と移動先のリストのカード一覧（200 OK） |
 | リストを追加 | UC-05 | `POST /api/lists` | `{ "name": "..." }` | 作ったリスト `{ "id": 4, "name": "...", "position": 3 }`（201 Created） |
 | リスト名を変更 | UC-06 | `PATCH /api/lists/{id}` | `{ "name": "..." }` | 変えたあとのリスト `{ "id": 2, "name": "...", "position": 1 }`（200 OK） |
 | リストを削除 | UC-07 | `DELETE /api/lists/{id}` | なし | なし（204 No Content） |
-| カードを編集 | UC-08 | `PATCH /api/cards/{id}` | `{ "text": "...", "description": "...", "priority": "high", "due": "2026-12-10", "repeat": false }`（5 つとも置き換える。`text` 以外は省略・null で「設定なし」。`repeat` は false） | 変えたあとのカード（200 OK） |
+| カードを編集 | UC-08 | `PATCH /api/cards/{id}` | `{ "text": "...", "description": "...", "priority": "high", "due": "2026-12-10", "repeat": null }`（5 つとも置き換える。`text` 以外は省略・null で「設定なし」） | 変えたあとのカード（200 OK） |
 | リストを並べ替え | UC-11 | `PUT /api/board/list-order` | `{ "listIds": [3, 1, 2] }`（並べ終わった順＝左からの id） | `{ "lists": [...] }`：すべてのリスト（左から順、200 OK） |
 | カードを並び替え | UC-09 | `PUT /api/lists/{listId}/card-order` | `{ "cardIds": [3, 1, 2] }`（並べ終わった順の id） | `{ "cards": [...] }`：そのリストのカード一覧（上から順、200 OK） |
 
@@ -118,9 +119,9 @@ erDiagram
     { "id": 3, "name": "完了",     "position": 2 }
   ],
   "cards": [
-    { "id": 1, "text": "買い物に行く",   "description": "牛乳と卵も買う", "listId": 1, "position": 0, "priority": "low",  "due": "2026-12-05", "repeat": false },
-    { "id": 2, "text": "レポートを書く", "description": null,             "listId": 1, "position": 1, "priority": "high", "due": "2026-12-03", "repeat": false },
-    { "id": 3, "text": "アプリを作る",   "description": null,             "listId": 2, "position": 0, "priority": null,   "due": null, "repeat": false }
+    { "id": 1, "text": "買い物に行く",   "description": "牛乳と卵も買う", "listId": 1, "position": 0, "priority": "low",  "due": "2026-12-05", "repeat": null },
+    { "id": 2, "text": "レポートを書く", "description": null,             "listId": 1, "position": 1, "priority": "high", "due": "2026-12-03", "repeat": null },
+    { "id": 3, "text": "アプリを作る",   "description": null,             "listId": 2, "position": 0, "priority": null,   "due": null, "repeat": null }
   ]
 }
 ```
@@ -129,23 +130,23 @@ erDiagram
 
 ```json
 // 送るデータ（text 以外は省略できる）
-{ "text": "牛乳を買う", "description": "低脂肪のもの", "priority": "high", "due": "2026-12-24", "repeat": false }
+{ "text": "牛乳を買う", "description": "低脂肪のもの", "priority": "high", "due": "2026-12-24", "repeat": null }
 
 // 返すデータ（201 Created）
-{ "id": 7, "text": "牛乳を買う", "description": "低脂肪のもの", "listId": 1, "position": 3, "priority": "high", "due": "2026-12-24", "repeat": false }
+{ "id": 7, "text": "牛乳を買う", "description": "低脂肪のもの", "listId": 1, "position": 3, "priority": "high", "due": "2026-12-24", "repeat": null }
 ```
 
 **`PATCH /api/cards/{id}` の例**
 
 ```json
 // 送るデータ（5 つの項目をすべて置き換える。text 以外は省略・null で「設定なし」になる）
-{ "text": "レポートを仕上げる", "description": "図を 2 枚入れる", "priority": "low", "due": null, "repeat": false }
+{ "text": "レポートを仕上げる", "description": "図を 2 枚入れる", "priority": "low", "due": null, "repeat": null }
 
 // 返すデータ（200 OK）
-{ "id": 2, "text": "レポートを仕上げる", "description": "図を 2 枚入れる", "listId": 1, "position": 1, "priority": "low", "due": null, "repeat": false }
+{ "id": 2, "text": "レポートを仕上げる", "description": "図を 2 枚入れる", "listId": 1, "position": 1, "priority": "low", "due": null, "repeat": null }
 ```
 
-- 送らなかった項目は「そのまま」ではなく「設定なし」になります。画面はいつも 5 つの項目をすべて送ります（`repeat` を送らなかったときは false になります）。
+- 送らなかった項目は「そのまま」ではなく「設定なし」になります。画面はいつも 5 つの項目をすべて送ります（`repeat` を送らなかったときは「繰り返さない」（null）になります）。
 - 入っているリストと並び順は変わりません（変えるときは「カードを移動」の API を使います）。
 
 **`PUT /api/cards/{id}/move` の例**
@@ -157,11 +158,11 @@ erDiagram
 // 返すデータ（200 OK）：移動元と移動先のリストのカードすべて（リストの id の順、リストの中は上から順）
 {
   "cards": [
-    { "id": 1, "text": "買い物に行く",       "description": null, "listId": 1, "position": 0, "priority": "low",    "due": "2026-12-05", "repeat": false },
-    { "id": 3, "text": "部屋の掃除",         "description": null, "listId": 1, "position": 1, "priority": null,     "due": null, "repeat": false },
-    { "id": 4, "text": "アプリを作る",       "description": null, "listId": 2, "position": 0, "priority": null,     "due": null, "repeat": false },
-    { "id": 2, "text": "レポートを書く",     "description": null, "listId": 2, "position": 1, "priority": "high",   "due": "2026-12-03", "repeat": false },
-    { "id": 5, "text": "API の設計を見直す", "description": null, "listId": 2, "position": 2, "priority": "medium", "due": "2026-12-10", "repeat": false }
+    { "id": 1, "text": "買い物に行く",       "description": null, "listId": 1, "position": 0, "priority": "low",    "due": "2026-12-05", "repeat": null },
+    { "id": 3, "text": "部屋の掃除",         "description": null, "listId": 1, "position": 1, "priority": null,     "due": null, "repeat": null },
+    { "id": 4, "text": "アプリを作る",       "description": null, "listId": 2, "position": 0, "priority": null,     "due": null, "repeat": null },
+    { "id": 2, "text": "レポートを書く",     "description": null, "listId": 2, "position": 1, "priority": "high",   "due": "2026-12-03", "repeat": null },
+    { "id": 5, "text": "API の設計を見直す", "description": null, "listId": 2, "position": 2, "priority": "medium", "due": "2026-12-10", "repeat": null }
   ]
 }
 ```
@@ -199,16 +200,16 @@ erDiagram
 
 | 操作 | API | データベースの変わり方 |
 |---|---|---|
-| カードを追加 | `POST /api/lists/{listId}/cards` | `cards` に1行足す。`position` はそのリストのカードの数（一番下になる）。同じリストへの追加が同時に来ても `position` がぶつからないよう、先にそのリストの行をロックしてから数える。`description`・`priority`・`due` は送られた値（なければ NULL）、`repeat` は送られた値（なければ false）。`list_entered_at` は今の日時 |
+| カードを追加 | `POST /api/lists/{listId}/cards` | `cards` に1行足す。`position` はそのリストのカードの数（一番下になる）。同じリストへの追加が同時に来ても `position` がぶつからないよう、先にそのリストの行をロックしてから数える。`description`・`priority`・`due` は送られた値（なければ NULL）、`repeat` は送られた値（なければ NULL）。`list_entered_at` は今の日時 |
 | カードを削除 | `DELETE /api/cards/{id}` | `cards` から行ごと消し（物理削除。元には戻せない）、同じリストの残りのカードの `position` を 0 から振り直す。同時に操作しても並び順が崩れないよう、移動と同じく先にカードの行、次にそのリストの行をロックする。`updated_at` は位置が変わったカードだけ変える |
 | カードを移動 | `PUT /api/cards/{id}/move` | `list_id` を移動先のリストの id に変え、指定した `position` に入れる。移動元と移動先のリストの `position` を 0 から振り直す（同じリストの中の入れ替えも同じやり方）。同時に動かしても並び順が崩れないよう、先にカードの行、次に移動元と移動先のリストの行を id の小さい順にロックする。`updated_at` は位置が変わったカードだけ変える。別のリストへ移したカードは `list_entered_at` を今の日時にする |
-| カードを編集 | `PATCH /api/cards/{id}` | そのカードの `text`・`description`・`priority`・`due`・`repeat` を、送られた値に置き換える（省略したものは NULL、`repeat` は false になる）。`list_id` と `position` は変えない |
+| カードを編集 | `PATCH /api/cards/{id}` | そのカードの `text`・`description`・`priority`・`due`・`repeat` を、送られた値に置き換える（省略したものは NULL になる）。`list_id` と `position` は変えない |
 | カードを並び替え | `PUT /api/lists/{listId}/card-order` | 送られた id の順に、そのリストのカードの `position` を 0 から振り直す。同時に操作しても並び順が崩れないよう、移動・削除と同じく先にそのリストのカードの行（id の小さい順）、次にリストの行をロックする。`updated_at` は位置が変わったカードだけ変える |
 | リストを追加 | `POST /api/lists` | `lists` に1行足す。`position` はリストの数（一番右になる）。同時に追加されても `position` がぶつからないよう、先に `lists` テーブルをロックしてから数える（カードの操作が使う行のロックとはぶつからないモード）。名前は前後の空白を取り除いて保存する |
 | リスト名を変更 | `PATCH /api/lists/{id}` | そのリストの `name` を書き換える（前後の空白は取り除く）。`position` と中のカードは変えない |
 | リストを削除 | `DELETE /api/lists/{id}` | `lists` から行ごと消す（物理削除。元には戻せない）。中のカードは ON DELETE CASCADE で一緒に消える。残りのリストの `position` を 0 から振り直す（`updated_at` は位置が変わったリストだけ変える）。同時に操作しても待ち続けたり並び順が崩れたりしないよう、先にそのリストのカードの行、次に `lists` テーブル（リストの追加と順番待ち）、最後にすべてのリストの行を id の順にロックする。その間にカードが出入りしていたら、消さずに 400 を返す（もう一度試してもらう） |
 | リストを並べ替え | `PUT /api/board/list-order` | 送られた id の順に、すべてのリストの `position` を 0 から振り直す（`updated_at` は位置が変わったリストだけ変える）。送られた id が、すべてのリストを過不足なく1回ずつ含んでいなければ 400。同時に操作しても並び順が崩れないよう、リストの削除と同じく先に `lists` テーブル（リストの追加と順番待ち）、次にすべてのリストの行を id の順にロックする |
-| 繰り返しのカードを戻す | `GET /api/board` | 名前が「完了」のリスト（同じ名前が 2 つ以上なら左のもの）にある、`repeat` が true で、`list_entered_at` の日付が今日より前（どちらも日本時間）のカードを、名前が「やること」のリストの一番上へ移す（「完了」での並び順のまま）。両方のリストの `position` を 0 から振り直し、移したカードの `list_entered_at` を今の日時にする。戻すカードがないときは何も書き換えない（ロックもしない）。あるときは、移動と同じく先に両方のリストのカードの行（id の順）、次に 2 つのリストの行を id の順にロックしてから移す。どちらかのリストがないときは何もしない |
+| 繰り返しのカードを戻す | `GET /api/board` | 名前が「完了」のリスト（同じ名前が 2 つ以上なら左のもの）にある、`repeat` が `daily` で `list_entered_at` の日付の次の日以降、または `every_other_day` で `list_entered_at` の日付の 2 日後以降（どちらも日本時間）のカードを、名前が「やること」のリストの一番上へ移す（「完了」での並び順のまま）。両方のリストの `position` を 0 から振り直し、移したカードの `list_entered_at` を今の日時にする。戻すカードがないときは何も書き換えない（ロックもしない）。あるときは、移動と同じく先に両方のリストのカードの行（id の順）、次に 2 つのリストの行を id の順にロックしてから移す。どちらかのリストがないときは何もしない |
 
 どの操作でも、変えた行の `updated_at` を今の日時にします。`created_at`・`updated_at` は、どちらもデータベースの時計で入れます（同じ操作の中で変えた行は同じ日時になります）。
 
@@ -224,7 +225,7 @@ erDiagram
 | カードの詳細 | 2000文字まで（前後の空白を取り除いたあとの文字の数）。空、または空白だけなら NULL（設定なし）にする |
 | priority | `"high"`・`"medium"`・`"low"`・`null` のどれか |
 | due | `"年-月-日"`（例：`"2026-12-10"`）の形の正しい日付、または `null` |
-| repeat | `true`・`false`・`null`（省略・`null` は false）。それ以外（`"yes"`・`1` など）は不可 |
+| repeat | `"daily"`・`"every_other_day"`・`null` のどれか（省略・`null` は繰り返さない）。それ以外（`true`・`"weekly"`・`1` など）は不可 |
 | 移動先の position | 0 以上、移動先のリストのカードの数（移すカードを除く）以下 |
 | リストの並べ替えの listIds | 必須。すべてのリストの id を、過不足なく1回ずつ（重複・ないリストは不可） |
 | 並び替えの cardIds | 必須。そのリストのカードの id すべてを、過不足なく1回ずつ（重複・別のリストのカード・ないカードは不可） |
