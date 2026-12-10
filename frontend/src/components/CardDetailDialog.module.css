@@ -49,13 +49,6 @@
   outline: 2px solid #0079bf;
 }
 
-.items {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  margin: 0 0 16px;
-}
-
 .item {
   display: flex;
   flex-direction: column;
@@ -66,25 +59,6 @@
   font-size: 13px;
   font-weight: bold;
   color: #44546f;
-}
-
-.value {
-  margin: 0;
-  font-size: 14px;
-}
-
-/* 詳細の全文。改行をそのまま出し、長い文字も折り返す */
-.description {
-  margin: 0;
-  padding: 8px 10px;
-  border-radius: 4px;
-  background: white;
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-.none {
-  color: #626f86;
 }
 
 /* 移動先のボタン（「作業中へ」など）を横に並べる。入りきらなければ折り返す */
@@ -119,12 +93,12 @@
   cursor: default;
 }
 
-/* 見る表示で出すエラー（移動できなかったとき） */
+/* 削除の確認の表示で出すエラー（消せなかったとき） */
 .viewError {
   margin-bottom: 16px;
 }
 
-/* 見る表示の「削除」ボタン。「編集」から離して左端に置き、赤い文字で消す操作だと分かるようにする */
+/* 「削除」ボタン。「キャンセル」「保存」から離して左端に置き、赤い文字で消す操作だと分かるようにする */
 .deleteButton {
   margin-right: auto;
   padding: 6px 14px;

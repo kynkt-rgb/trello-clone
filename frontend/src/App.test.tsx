@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
@@ -428,7 +428,7 @@ describe('App（カードの詳細ダイアログ）', () => {
     return fetchMock
   }
 
-  it('カードを押すと、タイトル・リスト・優先度・期限・詳細を出す', async () => {
+  it('カードを押すと、今の内容が入った入力欄ですぐに開く（タイトル欄にカーソル）', async () => {
     const fetchMock = mockBoard()
     render(<App />)
 
@@ -436,52 +436,60 @@ describe('App（カードの詳細ダイアログ）', () => {
 
     const dialog = screen.getByRole('dialog', { name: '買い物に行く' })
     expect(within(dialog).getByRole('heading', { name: '買い物に行く' })).toBeInTheDocument()
-    expect(within(dialog).getByText('リスト').nextElementSibling).toHaveTextContent('やること')
-    expect(within(dialog).getByText('優先度').nextElementSibling).toHaveTextContent('低')
-    expect(within(dialog).getByText('期限').nextElementSibling).toHaveTextContent(
-      '2026年12月5日（今日）',
-    )
-    // 詳細は全文を、改行もそのまま出す
-    expect(within(dialog).getByText('詳細').nextElementSibling?.textContent).toBe(
+    expect(within(dialog).getByRole('combobox', { name: 'リスト' })).toHaveValue('1')
+    const title = within(dialog).getByRole('textbox', { name: 'タイトル（必須）' })
+    expect(title).toHaveValue('買い物に行く')
+    expect(title).toHaveFocus()
+    // 詳細は全文を、改行もそのまま入れる
+    expect(within(dialog).getByRole('textbox', { name: '詳細' })).toHaveValue(
       '牛乳と卵\nパンも買う',
     )
-    // 見るだけなので、開いても API は呼ばない（最初の読み込みだけ）
+    expect(within(dialog).getByRole('radio', { name: '低' })).toBeChecked()
+    expect(within(dialog).getByLabelText('期限')).toHaveValue('2026-12-05')
+    expect(within(dialog).getByRole('radio', { name: 'しない' })).toBeChecked()
+    // 「編集」ボタンはない
+    expect(within(dialog).queryByRole('button', { name: '編集' })).not.toBeInTheDocument()
+    // 開いただけでは API は呼ばない（最初の読み込みだけ）
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
-  it('別のリストのカードを押すと、そのリストの名前を出す', async () => {
+  it('別のリストのカードを押すと、そのリストが選ばれた状態で開く', async () => {
     mockBoard()
     render(<App />)
 
     await userEvent.click(await screen.findByRole('button', { name: 'API の設計を見直す' }))
 
     const dialog = screen.getByRole('dialog', { name: 'API の設計を見直す' })
-    expect(within(dialog).getByText('リスト').nextElementSibling).toHaveTextContent('作業中')
-    expect(within(dialog).getByText('期限').nextElementSibling).toHaveTextContent('2026年12月10日')
+    expect(within(dialog).getByRole('combobox', { name: 'リスト' })).toHaveValue('2')
+    expect(within(dialog).getByLabelText('期限')).toHaveValue('2026-12-10')
   })
 
-  it('設定していない項目は「なし」と出す', async () => {
+  it('設定していない項目は、空・「なし」から始まる', async () => {
     mockBoard()
     render(<App />)
 
     await userEvent.click(await screen.findByRole('button', { name: '部屋の掃除' }))
 
     const dialog = screen.getByRole('dialog', { name: '部屋の掃除' })
-    expect(within(dialog).getByText('優先度').nextElementSibling).toHaveTextContent('なし')
-    expect(within(dialog).getByText('期限').nextElementSibling).toHaveTextContent('なし')
-    expect(within(dialog).getByText('詳細').nextElementSibling).toHaveTextContent('なし')
+    expect(within(dialog).getByRole('textbox', { name: '詳細' })).toHaveValue('')
+    expect(within(dialog).getByRole('radio', { name: 'なし' })).toBeChecked()
+    expect(within(dialog).getByLabelText('期限')).toHaveValue('')
   })
 
-  it('「閉じる」・Esc・外側のクリックで閉じ、フォーカスを押したカードに戻す', async () => {
+  it('「閉じる」・「キャンセル」・Esc・外側のクリックで閉じ、フォーカスを押したカードに戻す', async () => {
     mockBoard()
     render(<App />)
     const cardButton = await screen.findByRole('button', { name: 'レポートを書く' })
 
-    // 「閉じる」ボタン（開いたらここにフォーカスが入る）
+    // 「閉じる」ボタン
     await userEvent.click(cardButton)
-    const closeButton = screen.getByRole('button', { name: '閉じる' })
-    expect(closeButton).toHaveFocus()
-    await userEvent.click(closeButton)
+    await userEvent.click(screen.getByRole('button', { name: '閉じる' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(cardButton).toHaveFocus()
+
+    // 「キャンセル」ボタン
+    await userEvent.click(cardButton)
+    await userEvent.click(screen.getByRole('button', { name: 'キャンセル' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(cardButton).toHaveFocus()
 
@@ -492,10 +500,10 @@ describe('App（カードの詳細ダイアログ）', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(cardButton).toHaveFocus()
 
-    // 外側（暗くなっている部分）のクリック。ダイアログの中を押しても閉じない
+    // 外側（暗くなっている部分）のクリック。何も書き換えていなければ閉じる。ダイアログの中を押しても閉じない
     await userEvent.click(cardButton)
     const dialog = screen.getByRole('dialog', { name: 'レポートを書く' })
-    await userEvent.click(within(dialog).getByText('リスト'))
+    await userEvent.click(within(dialog).getByText('移動'))
     expect(dialog).toBeInTheDocument()
     await userEvent.click(dialog)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -531,28 +539,19 @@ describe('App（カードの編集）', () => {
     return fetchMock.mock.calls.filter(([, init]) => init?.method === 'PATCH')
   }
 
-  /** 「レポートを書く」（高・期限 12/3）の詳細ダイアログを開き、「編集」を押す */
+  /** 「レポートを書く」（高・期限 12/3）を押して、詳細ダイアログ（入力欄）を開く */
   async function startEditing() {
     render(<App />)
     await userEvent.click(await screen.findByRole('button', { name: 'レポートを書く' }))
-    await userEvent.click(screen.getByRole('button', { name: '編集' }))
-    return screen.getByRole('dialog', { name: 'カードを編集' })
+    return screen.getByRole('dialog', { name: 'レポートを書く' })
   }
 
-  it('「編集」を押すと、今の内容が入った入力欄に変わる', async () => {
-    mockApi(() => new Response('', { status: 500 }))
+  /** ボードの、そのタイトルのカード */
+  function cardOf(title: string) {
+    return screen.getByRole('button', { name: title }).closest('article')!
+  }
 
-    const dialog = await startEditing()
-
-    const title = within(dialog).getByRole('textbox', { name: 'タイトル（必須）' })
-    expect(title).toHaveValue('レポートを書く')
-    expect(title).toHaveFocus()
-    expect(within(dialog).getByRole('textbox', { name: '詳細' })).toHaveValue('')
-    expect(within(dialog).getByRole('radio', { name: '高' })).toBeChecked()
-    expect(within(dialog).getByLabelText('期限')).toHaveValue('2026-12-03')
-  })
-
-  it('書き換えて保存すると、サーバーに送り、ボードとダイアログに反映する', async () => {
+  it('書き換えて保存すると、サーバーに送ってダイアログを閉じ、ボードに反映する', async () => {
     const saved: Card = {
       id: 2,
       text: 'レポートを仕上げる',
@@ -593,15 +592,11 @@ describe('App（カードの編集）', () => {
       ],
     ])
 
-    // ダイアログは見る表示に戻り、新しい内容を出す。フォーカスは「編集」ボタン
-    const detail = await screen.findByRole('dialog', { name: 'レポートを仕上げる' })
-    expect(within(detail).getByText('優先度').nextElementSibling).toHaveTextContent('低')
-    expect(within(detail).getByText('期限').nextElementSibling).toHaveTextContent('2026年12月24日')
-    expect(within(detail).getByText('詳細').nextElementSibling).toHaveTextContent('図を 2 枚入れる')
-    expect(within(detail).getByRole('button', { name: '編集' })).toHaveFocus()
+    // ダイアログは閉じ、フォーカスはそのカードに戻る
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getByRole('button', { name: 'レポートを仕上げる' })).toHaveFocus()
 
-    // ボードのカードも、同じ場所のまま新しい内容になる
-    await userEvent.click(within(detail).getByRole('button', { name: '閉じる' }))
+    // ボードのカードは、同じ場所のまま新しい内容になる
     const todo = screen.getByRole('region', { name: 'やること' })
     const cards = within(todo).getAllByRole('article')
     expect(cards.map((a) => a.querySelector('p')?.textContent)).toEqual([
@@ -615,16 +610,11 @@ describe('App（カードの編集）', () => {
   })
 
   it.each([
-    ['毎日', 'daily', '毎日（「完了」に入れると、次の日に「やること」へ戻る）', '↻ 毎日'],
-    [
-      '1日おき',
-      'every_other_day',
-      '1日おき（「完了」に入れると、2日後に「やること」へ戻る）',
-      '↻ 1日おき',
-    ],
+    ['毎日', 'daily', '↻ 毎日'],
+    ['1日おき', 'every_other_day', '↻ 1日おき'],
   ])(
-    '繰り返しを「%s」にして保存すると %s で送り、カードとダイアログに繰り返しを出す',
-    async (label, value, detailText, badge) => {
+    '繰り返しを「%s」にして保存すると %s で送り、カードに繰り返しの印を出す',
+    async (label, value, badge) => {
       const fetchMock = mockApi(() => Response.json({ ...board.cards[1], repeat: value }))
 
       const dialog = await startEditing()
@@ -639,12 +629,8 @@ describe('App（カードの編集）', () => {
         unknown
       >
       expect(body.repeat).toBe(value)
-      const detail = await screen.findByRole('dialog', { name: 'レポートを書く' })
-      expect(within(detail).getByText('繰り返し').nextElementSibling).toHaveTextContent(detailText)
-
-      await userEvent.click(within(detail).getByRole('button', { name: '閉じる' }))
-      const card = screen.getByRole('button', { name: 'レポートを書く' }).closest('article')!
-      expect(within(card).getByText(badge)).toBeInTheDocument()
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(within(cardOf('レポートを書く')).getByText(badge)).toBeInTheDocument()
     },
   )
 
@@ -669,8 +655,8 @@ describe('App（カードの編集）', () => {
 
     const patch = fetchMock.mock.calls.find(([, init]) => init?.method === 'PATCH')
     expect((JSON.parse(patch?.[1]?.body as string) as Record<string, unknown>).repeat).toBeNull()
-    const detail = await screen.findByRole('dialog', { name: 'レポートを書く' })
-    expect(within(detail).getByText('繰り返し').nextElementSibling).toHaveTextContent('しない')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(within(cardOf('レポートを書く')).queryByText('↻ 1日おき')).not.toBeInTheDocument()
   })
 
   it('優先度・期限を「なし」にすると null で送る', async () => {
@@ -701,9 +687,10 @@ describe('App（カードの編集）', () => {
         repeat: null,
       }),
     )
-    const detail = await screen.findByRole('dialog', { name: 'レポートを書く' })
-    expect(within(detail).getByText('優先度').nextElementSibling).toHaveTextContent('なし')
-    expect(within(detail).getByText('期限').nextElementSibling).toHaveTextContent('なし')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    // 優先順位・期限の印が消える
+    expect(within(cardOf('レポートを書く')).queryByText('高')).not.toBeInTheDocument()
+    expect(within(cardOf('レポートを書く')).queryByText(/期限/)).not.toBeInTheDocument()
   })
 
   it('タイトルが空なら送らずに、入力を促すメッセージを出す', async () => {
@@ -734,28 +721,30 @@ describe('App（カードの編集）', () => {
     expect(screen.getByRole('button', { name: 'レポートを書く' })).toBeInTheDocument()
   })
 
-  it('「キャンセル」か Esc で、何も送らずに見る表示に戻る。編集中は外側を押しても閉じない', async () => {
+  it('書き換えたあとは外側を押しても閉じない。「キャンセル」か Esc なら何も送らずに閉じる', async () => {
     const fetchMock = mockApi(() => new Response('', { status: 500 }))
 
-    let dialog = await startEditing()
+    const dialog = await startEditing()
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'タイトル（必須）' }), 'あ')
-    // 編集中に外側（暗い部分）を押しても閉じない
+    // 書き換えたあとに外側（暗い部分）を押しても閉じない（入力が消えないように）
     await userEvent.click(dialog)
     expect(within(dialog).getByRole('textbox', { name: 'タイトル（必須）' })).toHaveValue(
       'レポートを書くあ',
     )
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'キャンセル' }))
-    dialog = screen.getByRole('dialog', { name: 'レポートを書く' })
-    expect(within(dialog).getByRole('button', { name: '編集' })).toHaveFocus()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'レポートを書く' })).toHaveFocus()
 
-    // 編集し直すと、前の入力は残っていない
-    await userEvent.click(within(dialog).getByRole('button', { name: '編集' }))
-    expect(screen.getByRole('textbox', { name: 'タイトル（必須）' })).toHaveValue('レポートを書く')
+    // 開き直すと、前の入力は残っていない
+    await userEvent.keyboard('{Enter}')
+    const reopened = screen.getByRole('dialog', { name: 'レポートを書く' })
+    expect(within(reopened).getByRole('textbox', { name: 'タイトル（必須）' })).toHaveValue(
+      'レポートを書く',
+    )
 
-    // 編集中の Esc は見る表示に戻るだけ。もう一度 Esc でダイアログが閉じる
-    await userEvent.keyboard('{Escape}')
-    expect(screen.getByRole('dialog', { name: 'レポートを書く' })).toBeInTheDocument()
+    // 書き換えていても、Esc なら閉じる
+    await userEvent.type(within(reopened).getByRole('textbox', { name: 'タイトル（必須）' }), 'い')
     await userEvent.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
@@ -824,7 +813,7 @@ describe('App（詳細ダイアログからカードを別のリストへ移す�
     expect(within(dialog).getByRole('button', { name: '完了へ' })).toBeInTheDocument()
   })
 
-  it('移動ボタンを押すと、そのリストの一番下へ移して保存し、ボードとダイアログに反映する', async () => {
+  it('移動ボタンを押すと、すぐにそのリストの一番下へ移して保存し、ボードとダイアログに反映する', async () => {
     const fetchMock = mockApi(() => Response.json({ cards: movedToDoing }))
 
     const dialog = await openDetail('レポートを書く')
@@ -845,8 +834,8 @@ describe('App（詳細ダイアログからカードを別のリストへ移す�
     expect(titlesIn('やること')).toEqual(['買い物に行く', '部屋の掃除'])
     expect(titlesIn('作業中')).toEqual(['アプリを作る', 'API の設計を見直す', 'レポートを書く'])
 
-    // ダイアログは開いたまま、新しいリストを出す。押したボタンは消えるので、フォーカスは「×」へ
-    expect(within(dialog).getByText('リスト').nextElementSibling).toHaveTextContent('作業中')
+    // ダイアログは開いたまま、「リスト」の欄も新しいリストになる。押したボタンは消えるので、フォーカスは「×」へ
+    expect(within(dialog).getByRole('combobox', { name: 'リスト' })).toHaveValue('2')
     expect(within(dialog).getByRole('button', { name: 'やることへ' })).toBeInTheDocument()
     expect(within(dialog).queryByRole('button', { name: '作業中へ' })).not.toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: '閉じる' })).toHaveFocus()
@@ -854,6 +843,22 @@ describe('App（詳細ダイアログからカードを別のリストへ移す�
     // 閉じたら、移った先のカードにフォーカスを戻す
     await userEvent.keyboard('{Escape}')
     expect(screen.getByRole('button', { name: 'レポートを書く' })).toHaveFocus()
+  })
+
+  it('書きかけの入力は、移動ボタンを押しても残る（保存はしない）', async () => {
+    const fetchMock = mockApi(() => Response.json({ cards: movedToDoing }))
+
+    const dialog = await openDetail('レポートを書く')
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'タイトル（必須）' }), '！')
+    await userEvent.click(within(dialog).getByRole('button', { name: '作業中へ' }))
+
+    expect(within(dialog).getByRole('textbox', { name: 'タイトル（必須）' })).toHaveValue(
+      'レポートを書く！',
+    )
+    expect(callsOf(fetchMock, 'PATCH')).toHaveLength(0)
+    // 書き換えているので、外側を押しても閉じない
+    await userEvent.click(dialog)
+    expect(screen.getByRole('dialog', { name: 'レポートを書く' })).toBeInTheDocument()
   })
 
   it('移動できなかったら、メッセージを出してボードはそのままにする', async () => {
@@ -865,11 +870,11 @@ describe('App（詳細ダイアログからカードを別のリストへ移す�
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
       '指定したリストが見つかりません',
     )
-    expect(within(dialog).getByText('リスト').nextElementSibling).toHaveTextContent('やること')
+    expect(within(dialog).getByRole('combobox', { name: 'リスト' })).toHaveValue('1')
     expect(titlesIn('やること')).toEqual(['買い物に行く', 'レポートを書く', '部屋の掃除'])
   })
 
-  it('編集でリストを変えて保存すると、内容を保存してからそのリストの一番下へ移す', async () => {
+  it('「リスト」の欄を変えて保存すると、内容を保存してからそのリストの一番下へ移す', async () => {
     const fetchMock = mockApi(
       () =>
         Response.json({
@@ -879,7 +884,6 @@ describe('App（詳細ダイアログからカードを別のリストへ移す�
     )
 
     const dialog = await openDetail('レポートを書く')
-    await userEvent.click(within(dialog).getByRole('button', { name: '編集' }))
     const list = within(dialog).getByRole('combobox', { name: 'リスト' })
     // 開いたときは今のリストが選ばれている
     expect(list).toHaveValue('1')
@@ -896,23 +900,21 @@ describe('App（詳細ダイアログからカードを別のリストへ移す�
     ])
     expect(callsOf(fetchMock, 'PUT')[0][1]?.body).toBe(JSON.stringify({ listId: 2, position: 2 }))
 
-    const detail = await screen.findByRole('dialog', { name: 'レポートを仕上げる' })
-    expect(within(detail).getByText('リスト').nextElementSibling).toHaveTextContent('作業中')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(titlesIn('作業中')).toEqual(['アプリを作る', 'API の設計を見直す', 'レポートを仕上げる'])
   })
 
-  it('編集でリストを変えなければ、移さない', async () => {
+  it('「リスト」の欄を変えなければ、移さない', async () => {
     const fetchMock = mockApi(
       () => new Response('', { status: 500 }),
       () => Response.json({ ...board.cards[1], priority: 'low' }),
     )
 
     const dialog = await openDetail('レポートを書く')
-    await userEvent.click(within(dialog).getByRole('button', { name: '編集' }))
     await userEvent.click(within(dialog).getByRole('radio', { name: '低' }))
     await userEvent.click(within(dialog).getByRole('button', { name: '保存' }))
 
-    await screen.findByRole('dialog', { name: 'レポートを書く' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(callsOf(fetchMock, 'PATCH')).toHaveLength(1)
     expect(callsOf(fetchMock, 'PUT')).toHaveLength(0)
   })
@@ -978,7 +980,7 @@ describe('App（カードの削除）', () => {
     expect(screen.getByRole('button', { name: '＋ 新規' })).toHaveFocus()
   })
 
-  it('「キャンセル」か Esc で、何も送らずに見る表示に戻る。確認中は外側を押しても閉じない', async () => {
+  it('「キャンセル」か Esc で、何も送らずに入力欄の表示に戻る。確認中は外側を押しても閉じない', async () => {
     const fetchMock = mockApi(() => new Response(null, { status: 204 }))
 
     let dialog = await openConfirm('レポートを書く')

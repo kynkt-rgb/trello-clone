@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import styles from './App.module.css'
-import { toDateString } from './board/cardBadges'
 import { Board } from './components/Board'
 import { CardDetailDialog } from './components/CardDetailDialog'
 import { DeleteListDialog } from './components/DeleteListDialog'
@@ -182,7 +181,6 @@ function App() {
         <CardDetailDialog
           card={detailCard}
           lists={state.board.lists}
-          today={toDateString(new Date())}
           onSave={(input, listId) => board.saveCard(detailCard, input, listId)}
           onMove={(listId) => board.moveCardToList(detailCard, listId)}
           onDelete={() => removeCard(detailCard.id)}
