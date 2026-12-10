@@ -6,9 +6,7 @@ import {
   formValuesToCardInput,
   type CardFormValues,
 } from '../board/cardForm'
-import { REPEAT_DESCRIPTIONS, REPEAT_LABELS } from '../board/cardBadges'
 import type { BoardList, Card, CardInput } from '../types'
-import { CardBadges } from './CardBadges'
 import styles from './CardDetailDialog.module.css'
 import formStyles from './CardForm.module.css'
 import { CardFormFields } from './CardFormFields'
@@ -17,13 +15,12 @@ import { Modal } from './Modal'
 
 type Props = {
   card: Card
-  /** ボードのリスト（左から順）。移動先のボタンと、編集のリストの選択肢に使う */
+  /** ボードのリスト（左から順）。移動先のボタンと、「リスト」の欄の選択肢に使う */
   lists: BoardList[]
-  /** 今日の日付（"2026-12-10" の形） */
-  today: string
   /**
-   * 編集して「保存」を押したときに呼ぶ。listId は編集で選んだリスト（変えていなければ今のリスト）。
-   * 保存に失敗したら Error を投げる（そのメッセージをダイアログに出す）。成功したら、呼び出し側で card を新しい内容にする。
+   * 書き換えて「保存」を押したときに呼ぶ。listId は「リスト」の欄で選んだリスト（変えていなければ今のリスト）。
+   * 保存に失敗したら Error を投げる（そのメッセージをダイアログに出す）。成功したら、呼び出し側で card を新しい内容にし、
+   * そのあとダイアログは onClose を呼んで閉じる。
    */
   onSave: (card: CardInput, listId: number) => Promise<void>
   /**
@@ -36,42 +33,40 @@ type Props = {
    * 失敗したら Error を投げる（そのメッセージをダイアログに出す）。
    */
   onDelete: () => Promise<void>
-  /** 「×」/ Esc / ダイアログの外をクリックで閉じる */
+  /** 「×」/「キャンセル」/ Esc / ダイアログの外をクリック（書き換えていないとき）/ 保存できたとき に閉じる */
   onClose: () => void
 }
 
 /**
- * カードの詳細ダイアログ（docs/screens.md DL-02）。
- * 開いたときは、タイトル・リスト・優先度・期限・繰り返し・詳細（全文）を見る表示。
- * 「編集」を押すと入力欄に変わり、書き換えて「保存」するとサーバー（データベース）に保存する（UC-08 カードを編集する）。
- * 見る表示の「作業中へ」などのボタンか、編集でリストを選ぶと、別のリストの一番下へ移す（UC-04 カードを移動する）。
- * 見る表示の「削除」を押すと確認の表示に変わり、「削除する」でカードを消す（UC-03 カードを削除する）。
+ * カードの詳細ダイアログ（docs/screens.md DL-02）。カードを押すと開く。
+ * 開いたときから入力欄（リスト・タイトル・詳細・優先度・期限・繰り返し）が並び、書き換えて「保存」すると
+ * サーバー（データベース）に保存してダイアログを閉じる（UC-08 カードを編集する）。
+ * 「作業中へ」などのボタンを押すか、「リスト」の欄で選んで保存すると、別のリストの一番下へ移す（UC-04 カードを移動する）。
+ * 左下の「削除」を押すと確認の表示に変わり、「削除する」でカードを消す（UC-03 カードを削除する）。
  * 元に戻せないので、いきなり消さずに必ず確認する。
  */
-export function CardDetailDialog({ card, lists, today, onSave, onMove, onDelete, onClose }: Props) {
+export function CardDetailDialog({ card, lists, onSave, onMove, onDelete, onClose }: Props) {
   const titleId = useId()
-  // 編集中の入力欄の中身。null なら見る表示
-  const [values, setValues] = useState<CardFormValues | null>(null)
+  const moveLabelId = useId()
+  // 入力欄の中身。はじめは今のカードの内容
+  const [values, setValues] = useState<CardFormValues>(() => cardToFormValues(card))
+  // 開いたときの入力欄の中身。何か書き換えたかどうかを調べるのに使う
+  const [initialValues] = useState(values)
+  // 「リスト」の欄で選んでいるリスト
+  const [listId, setListId] = useState(card.listId)
   // 削除の確認を出しているときは true
   const [confirmingDelete, setConfirmingDelete] = useState(false)
-  // 編集で選んでいるリスト
-  const [listId, setListId] = useState(card.listId)
   const [error, setError] = useState<string | null>(null)
   // 保存中・移動中・削除中は true。その間はボタンを押せない
   const [saving, setSaving] = useState(false)
-  const editing = values !== null
-  const listName = lists.find((list) => list.id === card.listId)?.name ?? ''
   const closeButtonRef = useRef<HTMLButtonElement>(null)
+  const changed =
+    listId !== card.listId ||
+    (Object.keys(values) as (keyof CardFormValues)[]).some(
+      (key) => values[key] !== initialValues[key],
+    )
 
-  // 編集を終えて見る表示に戻ったら、「編集」ボタンにフォーカスを戻す（開いたときは「×」に入れる）
-  const editButtonRef = useRef<HTMLButtonElement>(null)
-  const wasEditing = useRef(false)
-  useEffect(() => {
-    if (wasEditing.current && !editing) editButtonRef.current?.focus()
-    wasEditing.current = editing
-  }, [editing])
-
-  // 削除の確認をやめて見る表示に戻ったら、「削除」ボタンにフォーカスを戻す
+  // 削除の確認をやめて入力欄の表示に戻ったら、「削除」ボタンにフォーカスを戻す
   // （確認の表示を出したときは、うっかり消さないよう「キャンセル」に入れる）
   const deleteButtonRef = useRef<HTMLButtonElement>(null)
   const wasConfirmingDelete = useRef(false)
@@ -80,18 +75,14 @@ export function CardDetailDialog({ card, lists, today, onSave, onMove, onDelete,
     wasConfirmingDelete.current = confirmingDelete
   }, [confirmingDelete])
 
-  function startEditing() {
-    setValues(cardToFormValues(card))
-    setListId(card.listId)
-    setError(null)
-  }
-
   async function handleMove(toListId: number) {
     if (saving) return
     setError(null)
     setSaving(true)
     try {
       await onMove(toListId)
+      // 移したので、「リスト」の欄も新しいリストにする（書きかけのほかの入力はそのまま残す）
+      setListId(toListId)
       // 押したボタンは消える（今のリストになる）ので、フォーカスを「×」に移す。
       // 「×」は移動中は押せない（disabled）ので、先に押せる状態を画面に出してから移す
       flushSync(() => setSaving(false))
@@ -125,14 +116,9 @@ export function CardDetailDialog({ card, lists, today, onSave, onMove, onDelete,
     }
   }
 
-  function cancelEditing() {
-    setValues(null)
-    setError(null)
-  }
-
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (saving || values === null) return
+    if (saving) return
 
     const invalid = cardFormError(values)
     if (invalid !== null) {
@@ -145,27 +131,27 @@ export function CardDetailDialog({ card, lists, today, onSave, onMove, onDelete,
     setSaving(true)
     try {
       await onSave(input, listId)
-      setValues(null)
     } catch (e: unknown) {
       // 入力した内容は残したまま、メッセージを出す
       setError(e instanceof Error ? e.message : 'カードを保存できませんでした。')
-    } finally {
       setSaving(false)
+      return
     }
+    // 保存できたら閉じる（呼び出し側が、そのカードにフォーカスを戻す）
+    onClose()
   }
 
   function handleEscape() {
     if (saving) return
-    // 編集中・削除の確認中の Esc は、やめて見る表示に戻るだけ（ダイアログは閉じない）
-    if (editing) cancelEditing()
-    else if (confirmingDelete) cancelDelete()
+    // 削除の確認中の Esc は、やめて入力欄の表示に戻るだけ（ダイアログは閉じない）
+    if (confirmingDelete) cancelDelete()
     else onClose()
   }
 
-  // 暗くなっている部分（ダイアログの外）を押したときだけ閉じる。
-  // 編集中は、うっかり入力が消えないように閉じない。削除の確認中も、答えを選ぶまで閉じない
+  // 暗くなっている部分（ダイアログの外）を押したときは、何も書き換えていなければ閉じる。
+  // 書き換えていたら、うっかり入力が消えないように閉じない。削除の確認中も、答えを選ぶまで閉じない
   function handleBackdropClick() {
-    if (!editing && !confirmingDelete && !saving) onClose()
+    if (!changed && !confirmingDelete && !saving) onClose()
   }
 
   return (
@@ -177,7 +163,7 @@ export function CardDetailDialog({ card, lists, today, onSave, onMove, onDelete,
     >
       <div className={styles.header}>
         <h2 id={titleId} className={styles.heading}>
-          {editing ? 'カードを編集' : confirmingDelete ? 'カードを削除しますか？' : card.text}
+          {confirmingDelete ? 'カードを削除しますか？' : card.text}
         </h2>
         <button
           type="button"
@@ -186,39 +172,12 @@ export function CardDetailDialog({ card, lists, today, onSave, onMove, onDelete,
           onClick={onClose}
           aria-label="閉じる"
           disabled={saving}
-          autoFocus
         >
           ×
         </button>
       </div>
 
-      {editing ? (
-        <form className={formStyles.form} onSubmit={(event) => void handleSubmit(event)} noValidate>
-          <ListSelectField lists={lists} value={listId} onChange={setListId} />
-
-          <CardFormFields values={values} onChange={setValues} error={error} />
-
-          {error && (
-            <p className={formStyles.error} role="alert">
-              {error}
-            </p>
-          )}
-
-          <div className={formStyles.actions}>
-            <button
-              type="button"
-              className={formStyles.cancel}
-              onClick={cancelEditing}
-              disabled={saving}
-            >
-              キャンセル
-            </button>
-            <button type="submit" className={formStyles.submit} disabled={saving}>
-              {saving ? '保存中…' : '保存'}
-            </button>
-          </div>
-        </form>
-      ) : confirmingDelete ? (
+      {confirmingDelete ? (
         <>
           <p className={styles.confirmText}>
             「{card.text}」を削除します。削除すると元に戻せません。
@@ -249,78 +208,40 @@ export function CardDetailDialog({ card, lists, today, onSave, onMove, onDelete,
           </div>
         </>
       ) : (
-        <>
-          <dl className={styles.items}>
+        <form className={formStyles.form} onSubmit={(event) => void handleSubmit(event)} noValidate>
+          {lists.length > 1 && (
             <div className={styles.item}>
-              <dt className={styles.label}>リスト</dt>
-              <dd className={styles.value}>{listName}</dd>
-            </div>
-            {lists.length > 1 && (
-              <div className={styles.item}>
-                <dt className={styles.label}>移動</dt>
-                <dd className={`${styles.value} ${styles.moveButtons}`}>
-                  {lists
-                    .filter((list) => list.id !== card.listId)
-                    .map((list) => (
-                      <button
-                        key={list.id}
-                        type="button"
-                        className={styles.moveButton}
-                        onClick={() => void handleMove(list.id)}
-                        disabled={saving}
-                      >
-                        {list.name}へ
-                      </button>
-                    ))}
-                </dd>
+              <span id={moveLabelId} className={styles.label}>
+                移動
+              </span>
+              <div className={styles.moveButtons} role="group" aria-labelledby={moveLabelId}>
+                {lists
+                  .filter((list) => list.id !== card.listId)
+                  .map((list) => (
+                    <button
+                      key={list.id}
+                      type="button"
+                      className={styles.moveButton}
+                      onClick={() => void handleMove(list.id)}
+                      disabled={saving}
+                    >
+                      {list.name}へ
+                    </button>
+                  ))}
               </div>
-            )}
-            <div className={styles.item}>
-              <dt className={styles.label}>優先度</dt>
-              <dd className={styles.value}>
-                {card.priority ? (
-                  <CardBadges priority={card.priority} due={null} today={today} />
-                ) : (
-                  <span className={styles.none}>なし</span>
-                )}
-              </dd>
             </div>
-            <div className={styles.item}>
-              <dt className={styles.label}>期限</dt>
-              <dd className={styles.value}>
-                {card.due ? (
-                  <CardBadges priority={null} due={card.due} today={today} fullDate />
-                ) : (
-                  <span className={styles.none}>なし</span>
-                )}
-              </dd>
-            </div>
-            <div className={styles.item}>
-              <dt className={styles.label}>繰り返し</dt>
-              <dd className={styles.value}>
-                {card.repeat ? (
-                  `${REPEAT_LABELS[card.repeat]}（${REPEAT_DESCRIPTIONS[card.repeat]}）`
-                ) : (
-                  <span className={styles.none}>しない</span>
-                )}
-              </dd>
-            </div>
-            <div className={styles.item}>
-              <dt className={styles.label}>詳細</dt>
-              <dd className={styles.value}>
-                {card.description ? (
-                  <p className={styles.description}>{card.description}</p>
-                ) : (
-                  <span className={styles.none}>なし</span>
-                )}
-              </dd>
-            </div>
-          </dl>
+          )}
+
+          <ListSelectField lists={lists} value={listId} onChange={setListId} />
+
+          <CardFormFields values={values} onChange={setValues} error={error} />
+
           {error && (
-            <p className={`${formStyles.error} ${styles.viewError}`} role="alert">
+            <p className={formStyles.error} role="alert">
               {error}
             </p>
           )}
+
           <div className={formStyles.actions}>
             <button
               type="button"
@@ -331,17 +252,14 @@ export function CardDetailDialog({ card, lists, today, onSave, onMove, onDelete,
             >
               削除
             </button>
-            <button
-              type="button"
-              ref={editButtonRef}
-              className={formStyles.submit}
-              onClick={startEditing}
-              disabled={saving}
-            >
-              編集
+            <button type="button" className={formStyles.cancel} onClick={onClose} disabled={saving}>
+              キャンセル
+            </button>
+            <button type="submit" className={formStyles.submit} disabled={saving}>
+              {saving ? '保存中…' : '保存'}
             </button>
           </div>
-        </>
+        </form>
       )}
     </Modal>
   )
