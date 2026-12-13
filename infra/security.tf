@@ -42,3 +42,26 @@ resource "aws_vpc_security_group_egress_rule" "all" {
   cidr_ipv4         = "0.0.0.0/0"
   ip_protocol       = "-1" # -1 は「すべての種類の通信」
 }
+
+# --- RDS 用 ---
+# ⑧ RDS の門番：5432 番（PostgreSQL）に入れるのは、上の EC2 の門番（app）がついたものだけ
+# IP アドレスではなく「門番の名前」で指定するので、EC2 を作り直して IP が変わってもそのまま使える
+# 自分の PC の IP やインターネット（0.0.0.0/0）からのルールは書かない
+# 出ていくルール（egress）も書かない（RDS から外へ話しかけることはないため）
+
+resource "aws_security_group" "db" {
+  name        = "${var.project}-db-sg"
+  description = "PostgreSQL only from the app EC2"
+  vpc_id      = aws_vpc.main.id
+
+  tags = { Name = "${var.project}-db-sg" }
+}
+
+resource "aws_vpc_security_group_ingress_rule" "db_from_app" {
+  security_group_id            = aws_security_group.db.id
+  description                  = "PostgreSQL from app EC2 only"
+  referenced_security_group_id = aws_security_group.app.id
+  ip_protocol                  = "tcp"
+  from_port                    = 5432
+  to_port                      = 5432
+}
