@@ -1,0 +1,6 @@
+# このファイルをコピーして terraform.tfvars を作り、自分の値を書く
+#   cp terraform.tfvars.example terraform.tfvars
+# terraform.tfvars は .gitignore で GitHub に上げないようにしている
+
+# 今使っている PC の IP アドレス（curl https://checkip.amazonaws.com で調べる）
+my_ip = "203.0.113.10"

@@ -1,0 +1,8 @@
+# Terraform の作業フォルダ（ダウンロードしたプロバイダが入る。terraform init で作り直せる）
+.terraform/
+# 状態ファイル（AWS に何を作ったかの記録。あとで DB のパスワードも入るので GitHub に上げない）
+*.tfstate
+*.tfstate.*
+crash.log
+# 自分の値（自分の PC の IP アドレスなど）
+*.tfvars
