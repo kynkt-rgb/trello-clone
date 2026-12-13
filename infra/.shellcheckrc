@@ -1,0 +1,7 @@
+# ShellCheck（シェルスクリプトのチェックの道具）の設定。このフォルダのスクリプトに効く
+#
+# SC2154（値を入れていない変数を使っている）は見ない
+# user_data.sh の java_version・node_version は、シェルの変数ではなく、
+# Terraform の templatefile() が EC2 に渡す前に値に置き換える印なので、ShellCheck のかんちがいになる
+# user_data.sh の中に disable のコメントを書くと、user_data が変わって EC2 が作り直しになるため、ここに書く
+disable=SC2154

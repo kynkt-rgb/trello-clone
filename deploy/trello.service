@@ -1,0 +1,45 @@
+# systemd の設定：バックエンド（Spring Boot）をずっと動かしておく
+# EC2 の /etc/systemd/system/trello.service に置く（setup.sh が置く）
+# よく使うコマンド
+#   sudo systemctl status trello      … 動いているか見る
+#   sudo systemctl restart trello     … 起動し直す（新しい jar にしたときなど）
+#   sudo journalctl -u trello -f      … ログを見続ける（Ctrl+C で終わる）
+
+[Unit]
+Description=Trello clone backend (Spring Boot)
+# ネットワークが使えるようになってから起動する（RDS と Secrets Manager につなぐため）
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+# root ではなく、アプリ専用のユーザーで動かす
+User=trello
+Group=trello
+
+# 秘密ではない設定（RDS の接続先・金庫の場所・Java のメモリなど）を環境変数として渡す
+EnvironmentFile=/etc/trello/trello.env
+
+# 金庫からパスワードを読んで java を起動する
+ExecStart=/opt/trello/bin/start.sh
+
+# 異常終了したら 5 秒後に起動し直す
+Restart=on-failure
+RestartSec=5
+
+# 止めるとき、Spring Boot が後片付けをするのを最大 30 秒待つ
+TimeoutStopSec=30
+
+# 守りを固める設定（アプリが乗っ取られても、できることを減らす）
+# systemd の設定では、値と同じ行にコメントを書けないので、上の行に書く
+# - sudo などで、より強い権限を得られないようにする
+NoNewPrivileges=true
+# - /tmp を、このアプリ専用のものにする
+PrivateTmp=true
+# - /usr・/boot・/etc を読むだけにする
+ProtectSystem=full
+# - 人のホームフォルダ（/home など）を見えなくする
+ProtectHome=true
+
+[Install]
+# EC2 が起動したとき（ふつうの起動の段階）に、自動で起動する
+WantedBy=multi-user.target
