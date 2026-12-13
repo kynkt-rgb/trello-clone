@@ -68,3 +68,24 @@ resource "aws_route_table_association" "public" {
   subnet_id      = aws_subnet.public.id
   route_table_id = aws_route_table.public.id
 }
+
+# ⑦ プライベートサブネット：RDS を置く、インターネットとつながらない区画
+# RDS は「別々の AZ にあるサブネットを 2 つ以上」求めるので 2 つ作る（RDS 本体は 1 台だけ）
+# ルートテーブルを結びつけないので、メインルートテーブル（local だけ）を使う
+# → VPC の中どうしの道しかなく、インターネットとは行き来できない
+resource "aws_subnet" "private" {
+  # 同じ形のものを 2 つ作る。count.index は 0、1 と順に変わる
+  count = 2
+
+  vpc_id = aws_vpc.main.id
+
+  # 1 つ目は 10.0.11.0/24、2 つ目は 10.0.12.0/24
+  cidr_block = "10.0.${11 + count.index}.0/24"
+
+  # 1 つ目は一覧の 1 番目の AZ（EC2 と同じ）、2 つ目は 2 番目の AZ
+  availability_zone = data.aws_availability_zones.available.names[count.index]
+
+  # 公開 IP はつけない（map_public_ip_on_launch は書かない＝ false）
+
+  tags = { Name = "${var.project}-private-${count.index + 1}" }
+}

@@ -48,3 +48,30 @@ variable "node_version" {
   type        = string
   default     = "22.24.0"
 }
+
+# --- RDS ---
+
+variable "db_name" {
+  description = "最初に作るデータベースの名前（手元の .env の POSTGRES_DB に合わせる）"
+  type        = string
+  default     = "trello"
+}
+
+variable "db_username" {
+  description = "DB にログインするユーザー名（手元の .env の POSTGRES_USER に合わせる）"
+  type        = string
+  default     = "trello"
+}
+
+variable "db_engine_version" {
+  # "18" のように大きい番号だけにすると、最新ではなく AWS の「標準の版」（2026-12 の時点では 18.3）が選ばれる
+  description = "PostgreSQL のバージョン（手元の Docker の postgres:18 と同じ 18.7。使える版は aws rds describe-db-engine-versions --engine postgres で調べる）"
+  type        = string
+  default     = "18.7"
+}
+
+variable "db_instance_class" {
+  description = "RDS の大きさ（無料プランの対象で小さい db.t4g.micro。CPU 2 つ・メモリ 1GB）"
+  type        = string
+  default     = "db.t4g.micro"
+}
