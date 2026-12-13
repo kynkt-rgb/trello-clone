@@ -4,6 +4,7 @@
 講座の課題として、要件定義から実装までのアプリ開発の流れをひととおり経験するために作っています。
 
 自分のパソコンの中（localhost）だけで動かし、ひとりで使う前提です（ログインや共有はありません）。
+練習として、AWS（EC2・RDS）に載せて動かすこともできます（[AWS に載せる](#aws-に載せる任意)）。その場合も、ログインがないので、自分のパソコンの IP アドレスからだけ開けます。
 
 ## できること
 
@@ -37,6 +38,8 @@ flowchart LR
 | [`backend/`](backend/) | サーバー（Spring Boot）のプロジェクト。Flyway の SQL ファイルとテストデータもここ。説明は [backend/README.md](backend/README.md) |
 | [`compose.yaml`](compose.yaml) | 開発用の PostgreSQL を Docker で起動する設定 |
 | [`.env.example`](.env.example) | データベースの接続情報のひな型。コピーして `.env` を作る |
+| [`infra/`](infra/) | AWS のインフラ（VPC・EC2・RDS など）を作る Terraform のコード。説明は [infra/README.md](infra/README.md) |
+| [`deploy/`](deploy/) | EC2 にアプリを載せるスクリプトと設定（Nginx・systemd）。説明は [deploy/README.md](deploy/README.md) |
 | [`docs/`](docs/) | 要件定義書・設計書 |
 | [`mock/`](mock/) | 画面モック（HTML / CSS / JavaScript だけで作った、保存しない試作） |
 | `index.html`・`style.css` | 最初に作った、見た目だけのボード。いまは使っていない |
@@ -120,6 +123,24 @@ docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 --single-transaction -U
 画面から `/api/...` へのアクセスを、決まったポート（8080）のバックエンドへ転送しているためです。
 ポートが重なったときの決まりは [CLAUDE.md](CLAUDE.md) の「開発サーバーのポート」を参照してください。
 
+## AWS に載せる（任意）
+
+講座の練習として、AWS の東京リージョンに載せられます。Terraform でインフラを作り、スクリプトでアプリを置きます。
+
+```mermaid
+flowchart LR
+    A["自分の PC の<br>ブラウザ"] -- "80 番<br>（自分の IP だけ）" --> B["EC2<br>Nginx ＋ Spring Boot"]
+    B -- "TLS" --> C[("RDS<br>PostgreSQL 18.7")]
+```
+
+```sh
+cd infra && terraform init && terraform apply   # インフラを作る（1 回目は準備が必要）
+cd .. && ./deploy/deploy.sh                      # アプリを置く
+```
+
+- 準備・構成・料金（24 時間動かすと月 約 $37）・片付けは [infra/README.md](infra/README.md)、デプロイのしかたと困ったときは [deploy/README.md](deploy/README.md) を見てください
+- 使わないときは `cd infra && terraform destroy` で消してください（RDS のデータも消えます）
+
 ## テストとチェック
 
 | 対象 | コマンド | 補足 |
@@ -128,8 +149,10 @@ docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 --single-transaction -U
 | フロントエンド | `cd frontend && npm test` | バックエンドは不要 |
 | フロントエンドの書き方 | `cd frontend && npm run lint && npm run format:check && npm run typecheck` | ESLint・Prettier・TypeScript の型 |
 | フロントエンドのビルド | `cd frontend && npm run build` | 型のチェックもする |
+| インフラ（Terraform） | `terraform -chdir=infra fmt -check && terraform -chdir=infra validate` | 書き方と文法のチェック。先に `terraform -chdir=infra init` が必要 |
+| シェルスクリプト | `shellcheck deploy/*.sh infra/user_data.sh` | ShellCheck（`brew install shellcheck`） |
 
-Pull Request と `main` への push のときは、GitHub Actions（[`.github/workflows/ci.yml`](.github/workflows/ci.yml)）が上のチェックとテストをすべて動かします。
+Pull Request と `main` への push のときは、GitHub Actions（[`.github/workflows/ci.yml`](.github/workflows/ci.yml)）がフロントエンドとバックエンドのチェックとテストをすべて動かします（インフラとシェルスクリプトのチェックは、手元で動かします）。
 
 ## API
 
@@ -165,6 +188,8 @@ URL はすべて `/api` から始まります。
 | [backend/README.md](backend/README.md) | バックエンドの起動・テスト・API |
 | [frontend/README.md](frontend/README.md) | フロントエンドの起動・テスト・チェック |
 | [mock/README.md](mock/README.md) | 画面モックの開き方と確認ポイント |
+| [infra/README.md](infra/README.md) | AWS の構成・作るもの・料金・Terraform の使い方 |
+| [deploy/README.md](deploy/README.md) | EC2 へのデプロイのしかた・EC2 の中の置き場所・困ったとき |
 
 ## 開発の進め方
 

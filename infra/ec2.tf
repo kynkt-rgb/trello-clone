@@ -32,6 +32,9 @@ resource "aws_instance" "app" {
   # SSH で入るときに使う鍵
   key_name = aws_key_pair.main.key_name
 
+  # ⑪の権限の札（DB のパスワードを読んでよい）を持たせる。つけ外ししても EC2 は作り直さない
+  iam_instance_profile = aws_iam_instance_profile.app.name
+
   # 起動したときに 1 回だけ動く準備の手順（スワップ・Java・Node.js・Nginx を入れる）
   user_data = templatefile("${path.module}/user_data.sh", {
     java_version = var.java_version
